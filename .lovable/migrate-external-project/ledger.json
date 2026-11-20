@@ -1,0 +1,13 @@
+[
+ {"capability":"code","source":"github plusaula64-bit/notebook-to-brainpower","outcome":"migrate","status":"done","next_action":"none"},
+ {"capability":"schema","source":"progress_backups migration","outcome":"recreated in Lovable Cloud","status":"done","next_action":"none"},
+ {"capability":"records","source":"device IndexedDB + optional progress_backups rows in old Cloud","outcome":"local data stays on each device; old cloud backups not exported","status":"pending","next_action":"optional: export progress_backups rows from the old project, or users re-upload from their device"},
+ {"capability":"auth identities","source":"Google sign-in (old Cloud)","outcome":"Google sign-in on new Lovable Cloud","status":"implemented","next_action":"user tests Google sign-in with a real account"},
+ {"capability":"authorization","source":"RLS own-row policies","outcome":"recreated","status":"done","next_action":"none"},
+ {"capability":"ai tutor + study ai","source":"Lovable AI Gateway","outcome":"preserve","status":"implemented","next_action":"verify one tutor reply"},
+ {"capability":"public endpoints","source":"/api/public/tutor, /api/public/study-ai","outcome":"preserve","status":"done","next_action":"none"},
+ {"capability":"pwa offline","source":"vite-plugin-pwa","outcome":"preserve","status":"implemented","next_action":"verify on published app"},
+ {"capability":"secrets","source":"LOVABLE_API_KEY","outcome":"auto-provisioned","status":"done","next_action":"none"},
+ {"capability":"cutover","source":"old published app","outcome":"publish this project","status":"pending","next_action":"user publishes"},
+ {"capability":"verification","source":"-","outcome":"-","status":"partial","next_action":"see above"}
+]
