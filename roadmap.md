@@ -50,3 +50,10 @@
 - [ ] Comprobar en el celular la app publicada sin internet (necesita publicar)
 - [x] Milo responde siempre: motor interno con biblioteca académica para chat, resúmenes, esquema de llaves y flashcards cuando la IA externa no está disponible; sin avisos de créditos
 - [x] Rigor académico en Milo: Historia del Perú por etapas exactas (militarismos, guano, Guerra con Chile, etc.) y fechas corregidas
+
+## Traslado a este proyecto (nov 2026, notebook-to-brainpower)
+- [x] Copiar todo AulaPlus desde GitHub con Lovable Cloud nuevo (tabla de copias, Google, tutor IA)
+- [x] Verificado: tutor Milo responde y "Guardar / Sincronizar" crea la copia en la nube
+- [ ] Probar "Continuar con Google" con una cuenta real (necesita a la usuaria)
+- [ ] Copias en la nube del proyecto anterior no se trasladan: cada usuaria vuelve a pulsar "Guardar" desde su dispositivo
+- [ ] Publicar y comprobar el modo sin internet en el celular
