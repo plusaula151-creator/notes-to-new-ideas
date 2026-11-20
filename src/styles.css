@@ -1719,3 +1719,20 @@ select {
   box-shadow: var(--shadow);
 }
 .notebook-delete:hover { background: var(--destructive); color: var(--destructive-foreground); }
+
+/* ===== Biblioteca ===== */
+.library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 18px; }
+.book-card { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; box-shadow: var(--shadow); }
+.book-cover { background: var(--tone); color: var(--ink); display: flex; align-items: flex-start; gap: 12px; padding: 18px; }
+.book-cover h3 { font-size: 17px; font-weight: 800; line-height: 1.25; }
+.book-author { font-size: 13px; font-weight: 700; opacity: 0.85; margin-top: 3px; }
+.book-body { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px; flex: 1; font-size: 14px; line-height: 1.55; }
+.book-themes { display: flex; flex-wrap: wrap; gap: 6px; }
+.library-own { display: grid; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 18px; margin-bottom: 22px; }
+.library-own h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; }
+.library-own .subtitle { margin-top: 0; }
+@media (max-width: 640px) {
+  .library-grid { grid-template-columns: 1fr; }
+  .library .page-heading { flex-direction: column; align-items: flex-start; }
+}
+.book-cover .subject-icon { flex-shrink: 0; }

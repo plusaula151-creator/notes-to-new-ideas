@@ -2,6 +2,7 @@
 // Formato de cada `map`: «# Apartado | resumen» («#>» si sus ideas siguen un orden) y «- Idea: detalle > ejemplo; ejemplo».
 import type { MindBranch } from "@/lib/study-ai";
 import { PERU_HISTORY } from "./knowledge-peru";
+import { LIBRARY_TOPICS } from "./knowledge-library";
 
 export type Area = "ciencias" | "exactas" | "sociales" | "letras" | "humanidades";
 export type TopicBranch = MindBranch & { ordered?: boolean };
@@ -1328,7 +1329,7 @@ function parseMap(map: string): TopicBranch[] {
   return branches;
 }
 
-export const TOPICS: Topic[] = [...RAW, ...PERU_HISTORY].map(({ map, apply, keys, ...t }) => ({
+export const TOPICS: Topic[] = [...RAW, ...PERU_HISTORY, ...LIBRARY_TOPICS].map(({ map, apply, keys, ...t }) => ({
   ...t,
   keys: keys.map(strip),
   branches: parseMap(map),

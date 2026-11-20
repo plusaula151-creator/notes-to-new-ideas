@@ -48,6 +48,7 @@ import {
   ListChecks,
   WifiOff,
   Trash2,
+  Library,
 } from "lucide-react";
 import { loadState, saveState, requestPersistentStorage, loadAllChats, replaceAllChats, deleteChat, type StoredChat } from "@/lib/local-store";
 import { AiSummaryView, AiNotesAssist } from "./ai-study";
@@ -68,6 +69,8 @@ import { ClassroomControls } from "./classroom-controls";
 import { LoginScreen } from "./login-screen";
 import { SourcesPanel } from "./sources-panel";
 import { HelpCenter } from "./help-center";
+import { LibraryView } from "./library-view";
+import { notebookFromBook, type LibraryBook } from "@/lib/library";
 import { StudyTools } from "./study-tools";
 import { languages, t as tr } from "@/lib/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -161,7 +164,7 @@ function Modal({
   );
 }
 
-type SavedState = { user?: UserProfile; classes?: ReturnType<typeof createEmptyClassrooms>; activeId?: string; role?: Role; wallet?: Wallet };
+type SavedState = { user?: UserProfile; classes?: ReturnType<typeof createEmptyClassrooms>; activeId?: string; role?: Role; wallet?: Wallet; library?: LibraryBook[] };
 
 export function AulaPlus() {
   const [classes, setClasses] = useState(createEmptyClassrooms);
@@ -198,6 +201,7 @@ export function AulaPlus() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [restored, setRestored] = useState(false);
   const [wallet, setWallet] = useState<Wallet>(initialWallet);
+  const [myBooks, setMyBooks] = useState<LibraryBook[]>([]);
   const cloudUser = useCloudUser();
   const [online, setOnline] = useState(true);
   useEffect(() => {
@@ -213,6 +217,7 @@ export function AulaPlus() {
     if (saved?.role) { setRole(saved.role); setNav(saved.role === "student" ? "notebooks" : "class"); }
     if (saved?.user) setUser(saved.user);
     if (saved?.wallet) setWallet(saved.wallet);
+    if (saved?.library) setMyBooks(saved.library);
   };
   useEffect(() => {
     let cancelled = false;
@@ -233,11 +238,11 @@ export function AulaPlus() {
   }, []);
   useEffect(() => {
     if (!restored) return;
-    void saveState({ user, classes, activeId, role, wallet });
-  }, [restored, user, classes, activeId, role, wallet]);
+    void saveState({ user, classes, activeId, role, wallet, library: myBooks });
+  }, [restored, user, classes, activeId, role, wallet, myBooks]);
   const getPayload = async (): Promise<BackupPayload> => ({
     version: 1,
-    state: { user, classes, activeId, role, wallet },
+    state: { user, classes, activeId, role, wallet, library: myBooks },
     chats: await loadAllChats(),
   });
   const applyPayload = async (p: BackupPayload) => {
@@ -250,7 +255,7 @@ export function AulaPlus() {
   async function save() {
     setSaving(true);
     try {
-      await saveState({ user, classes, activeId, role, wallet });
+      await saveState({ user, classes, activeId, role, wallet, library: myBooks });
       if (cloudUser && navigator.onLine) {
         await uploadBackup(cloudUser.id, await getPayload());
         toast.success("Avances guardados en este dispositivo y en la nube.");
@@ -285,6 +290,7 @@ export function AulaPlus() {
   const notebook = workspace.notebooks.find((n) => n.id === selected);
   const studentNav = [
     { key: "notebooks", label: tr(lang, "notebooks"), icon: LayoutGrid },
+    { key: "library", label: tr(lang, "library"), icon: Library },
     { key: "calendar", label: tr(lang, "calendar"), icon: CalendarDays },
     { key: "pets", label: tr(lang, "pets"), icon: PawPrint },
   ];
@@ -293,6 +299,7 @@ export function AulaPlus() {
     { key: "groups", label: tr(lang, "groups"), icon: Users },
     { key: "tools", label: tr(lang, "tools"), icon: Timer },
     { key: "announcements", label: tr(lang, "announcements"), icon: Megaphone },
+    { key: "library", label: tr(lang, "library"), icon: Library },
     { key: "calendar", label: "Calendario", icon: CalendarDays },
   ];
   const navItems = role === "student" ? studentNav : teacherNav;
@@ -325,6 +332,18 @@ export function AulaPlus() {
       onAutoClose: finalize,
       onDismiss: finalize,
     });
+  }
+  function studyBook(book: LibraryBook) {
+    const existing = workspace!.notebooks.find((n) => n.libraryId === book.id);
+    if (existing) {
+      setSelected(existing.id);
+      toast.success(`Continúas con «${existing.name}»`);
+      return;
+    }
+    const nb = notebookFromBook(book, crypto.randomUUID(), wallet.custom.pet);
+    setWorkspace((w) => ({ ...w, notebooks: [...w.notebooks, nb] }));
+    setSelected(nb.id);
+    toast.success(`¡Tu cuaderno de ${nb.name} está listo!`, { description: "Usa Resúmenes, Flashcards, Mapa mental, Apuntes, Autoevaluación y Estudio+." });
   }
   function addNotebook(e: React.FormEvent) {
     e.preventDefault();
@@ -477,6 +496,13 @@ export function AulaPlus() {
                 back={() => setSelected(null)}
                 wallet={wallet}
                 onWalletChange={setWallet}
+              />
+            ) : nav === "library" ? (
+              <LibraryView
+                myBooks={myBooks}
+                setMyBooks={setMyBooks}
+                studiedIds={workspace.notebooks.flatMap((n) => (n.libraryId ? [n.libraryId] : []))}
+                onStudy={studyBook}
               />
             ) : nav === "calendar" ? (
               <CalendarView
@@ -1030,7 +1056,7 @@ function NotebookView({
   wallet: Wallet;
   onWalletChange: (w: Wallet) => void;
 }) {
-  const [tab, setTab] = useState("chat");
+  const [tab, setTab] = useState(n.libraryId ? "summary" : "chat");
   const [note, setNote] = useState(n.notes);
   const [task, setTask] = useState("");
   return (

@@ -53,6 +53,9 @@ function hits(text: string, key: string) {
 /** Tema de la biblioteca que mejor encaja: el texto principal (nombre o pregunta) pesa mucho más que los apuntes. */
 export function findTopic(primary: string, secondary = ""): Topic | null {
   const p = norm(primary);
+  // Cuadernos de la Biblioteca: su nombre es el título exacto de su tema (no se mezcla con otros temas).
+  const own = TOPICS.find((t) => t.id.startsWith("library-") && norm(t.title).trim() === p.trim());
+  if (own) return own;
   const s = norm(secondary);
   let best: Topic | null = null;
   let bestScore = 0;

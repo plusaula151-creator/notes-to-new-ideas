@@ -24,6 +24,8 @@ export type Notebook = {
   tone: string;
   /** Mascota elegida al crear el cuaderno (id de streakPets). */
   companion?: string;
+  /** Libro de la Biblioteca del que salió este cuaderno. */
+  libraryId?: string;
   points: number;
   streak: number;
   notes: string;
