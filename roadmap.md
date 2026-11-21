@@ -57,3 +57,8 @@
 - [ ] Probar "Continuar con Google" con una cuenta real (necesita a la usuaria)
 - [ ] Copias en la nube del proyecto anterior no se trasladan: cada usuaria vuelve a pulsar "Guardar" desde su dispositivo
 - [ ] Publicar y comprobar el modo sin internet en el celular
+
+## Biblioteca (nov 2026)
+- [x] Sección Biblioteca con pestañas: Literatura Peruana, Historia y Geografía, Ciencias y Anatomía, Comunicación y Mis textos
+- [x] 10 obras precargadas sin internet; «Estudiar este libro» crea el cuaderno y Milo genera resúmenes, flashcards, esquema, apuntes, autoevaluación y audio sin conexión
+- [x] Textos y archivos propios guardados en el dispositivo

@@ -37,3 +37,15 @@ describe("Biblioteca", () => {
     expect(notebookFromBook(b, "nb-2").notes).toContain("unidad básica de la vida");
   });
 });
+
+describe("Milo sin internet en la Biblioteca", () => {
+  it("cada libro usa su propio tema y no otro de la biblioteca de Milo", async () => {
+    const { findTopic, miloFlashcards } = await import("@/lib/milo/engine");
+    const { studyMaterial } = await import("@/lib/study-ai");
+    for (const b of libraryCatalog) {
+      const nb = notebookFromBook(b, `nb-${b.id}`);
+      expect(findTopic(nb.name, studyMaterial(nb))?.id).toBe(`library-${b.id}`);
+      expect(miloFlashcards(nb.name, studyMaterial(nb)).length).toBeGreaterThanOrEqual(10);
+    }
+  });
+});

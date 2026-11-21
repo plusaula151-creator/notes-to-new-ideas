@@ -185,7 +185,7 @@ export const LIBRARY_TOPICS: RawTopic[] = [
   },
   {
     id: "library-geografia-biodiversidad",
-    keys: ["geografia y biodiversidad del peru", "biodiversidad del peru", "regiones naturales", "ocho regiones", "pulgar vidal", "ecorregiones"],
+    keys: ["geografia y biodiversidad del peru", "pulgar vidal"],
     title: "Geografía y Biodiversidad del Perú",
     area: "sociales",
     intro:
@@ -267,7 +267,7 @@ export const LIBRARY_TOPICS: RawTopic[] = [
   },
   {
     id: "library-ecologia-amazonica",
-    keys: ["ecologia y medio ambiente amazonico", "ecologia amazonica", "medio ambiente amazonico", "deforestacion amazonica"],
+    keys: ["ecologia y medio ambiente amazonico", "ecologia amazonica"],
     title: "Ecología y Medio Ambiente Amazónico",
     area: "ciencias",
     intro:
@@ -307,7 +307,7 @@ export const LIBRARY_TOPICS: RawTopic[] = [
   },
   {
     id: "library-gramatica-tildacion",
-    keys: ["gramatica y reglas de tildacion", "reglas de tildacion", "tilde diacritica", "diptongo", "hiato", "triptongo"],
+    keys: ["gramatica y reglas de tildacion"],
     title: "Gramática y Reglas de Tildación",
     area: "letras",
     intro:
@@ -343,7 +343,7 @@ export const LIBRARY_TOPICS: RawTopic[] = [
   },
   {
     id: "library-comprension-lectora",
-    keys: ["tecnicas de comprension lectora", "comprension lectora", "idea principal", "ideas secundarias"],
+    keys: ["tecnicas de comprension lectora"],
     title: "Técnicas de Comprensión Lectora",
     area: "letras",
     intro:
