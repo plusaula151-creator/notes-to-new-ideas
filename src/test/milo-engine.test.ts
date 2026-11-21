@@ -228,3 +228,15 @@ describe("Autoevaluación de Historia del Perú", () => {
     for (const q of makeQuiz(text)) expect(q.question).not.toMatch(/_____[a-záéíóúñ]/i);
   });
 });
+
+describe("Resumen en audio basado en el cuaderno", () => {
+  it("con apuntes sobre Cristóbal Colón, el audio sale de esos apuntes y no de una definición general", async () => {
+    const { miloAudioLines } = await import("@/lib/milo/engine");
+    const notes =
+      "Cristóbal Colón fue un navegante genovés al servicio de los Reyes Católicos. En 1492 partió del puerto de Palos con tres carabelas. Las naves eran la Pinta, la Niña y la Santa María. El 12 de octubre de 1492 llegó a la isla de Guanahaní. Colón realizó cuatro viajes a América entre 1492 y 1504.";
+    const lines = miloAudioLines("Historia", notes);
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+    for (const l of lines) expect(notes).toContain(l.replace(/\.$/, ""));
+    expect(lines.join(" ")).toContain("Guanahaní");
+  });
+});

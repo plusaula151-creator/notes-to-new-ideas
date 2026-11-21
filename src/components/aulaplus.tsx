@@ -1284,7 +1284,7 @@ function PetsView({ notebooks, wallet, onWalletChange, open }: { notebooks: Note
       <div className="notebook-grid">
         {notebooks.map((n) => (
           <article className={`student-tile tone-${n.tone}`} key={n.id}>
-            <NubiAvatar size={90} />
+            <CompanionAvatar companion={n.companion} size={90} />
             <h2>{n.name}</h2>
             <p className="text-muted-foreground text-xs mt-2">Nivel {petLevel(n.points)}</p>
             <Progress points={n.points} name={n.name} />

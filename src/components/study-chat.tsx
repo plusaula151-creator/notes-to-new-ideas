@@ -20,7 +20,8 @@ import { miloReply } from "@/lib/milo/engine";
 import { studyMaterial } from "@/lib/study-ai";
 import { aiPaused, isOnline, pauseAi } from "@/lib/ai-availability";
 import { readStudyFile } from "@/lib/file-reader";
-import mascot from "@/assets/pet-cloud.png";
+import { StreakPetAvatar } from "@/components/streak-pet";
+import { streakPets, type StreakPetId } from "@/lib/aulaplus";
 import { loadChat, saveChat } from "@/lib/local-store";
 
 type ChatMsg = { id: string; role: "user" | "assistant"; text: string; chips?: string[]; webQuery?: string };
@@ -29,6 +30,8 @@ type ChatMsg = { id: string; role: "user" | "assistant"; text: string; chips?: s
 const ACCEPT = ".pdf,.docx,.xlsx,.xls,.ods,.pptx,.txt,.md,.csv,.json,image/*";
 
 export function StudyChat({ notebook, addNotes, userName = "" }: { notebook: Notebook; addNotes: (text: string) => void; userName?: string }) {
+  // Mascota asignada al cuaderno (Nubi si no tiene una válida): da nombre y cara al chat.
+  const pet = streakPets.find((p) => p.id === notebook.companion) ?? streakPets[0]!;
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   useEffect(() => { let on = true; void loadChat(notebook.id).then((list) => { if (on) setMessages(list as ChatMsg[]); }); return () => { on = false; }; }, [notebook.id]);
   const [thinking, setThinking] = useState(false);
@@ -146,7 +149,7 @@ export function StudyChat({ notebook, addNotes, userName = "" }: { notebook: Not
         <ConversationContent>
           {!messages.length && (
             <div className="chat-empty">
-              <img src={mascot} alt="Milo" width={1024} height={1024} />
+              <StreakPetAvatar custom={{ pet: pet.id as StreakPetId, skin: "normal", accessories: [] }} size={90} animated />
               <h3>{first ? `¡Hola, ${first}! Pregúntame lo que quieras` : "¡Pregúntame lo que quieras!"}</h3>
               <p className="text-muted-foreground">
                 Matemáticas, ciencias, historia, anatomía, psicología… o sube un archivo de {notebook.name}.
@@ -166,13 +169,13 @@ export function StudyChat({ notebook, addNotes, userName = "" }: { notebook: Not
               </MessageContent>
             </Message>
           ))}
-          {thinking && <Shimmer>Milo está pensando…</Shimmer>}
+          {thinking && <Shimmer>{`${pet.name} está pensando…`}</Shimmer>}
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
       <input ref={fileRef} type="file" hidden multiple accept={ACCEPT} onChange={(e) => void onFiles(e.target.files)} />
       <PromptInput onSubmit={({ text }) => ask(text)}>
-        <PromptInputTextarea autoFocus placeholder="Escribe tu duda de estudio…" aria-label="Pregunta a Milo" />
+        <PromptInputTextarea autoFocus placeholder="Escribe tu duda de estudio…" aria-label={`Pregunta a ${pet.name}`} />
         <PromptInputFooter className="justify-between">
           <div className="flex gap-1">
             <Button type="button" variant="ghost" size="sm" onClick={() => fileRef.current?.click()} aria-label="Subir archivo">

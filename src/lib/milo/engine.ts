@@ -908,7 +908,13 @@ export function miloQuiz(
   return [...own, ...extra];
 }
 
+/**
+ * Resumen en audio: las fuentes y apuntes del cuaderno son la base principal (p. ej. Cristóbal Colón).
+ * Solo si apenas hay material, se completa con la biblioteca del tema o un esquema general.
+ */
 export function miloAudioLines(topic: string, material: string, generated = "") {
+  const own = summarize(material, 6);
+  if (own.length >= 3) return own;
   const t = findTopic(topic, material);
   if (!t) {
     const own = summarize(joinText(material, generated), 5);
@@ -917,12 +923,12 @@ export function miloAudioLines(topic: string, material: string, generated = "") 
       : [...own, ...frameworkBranches(topic).map((b) => `${b.label}: ${dot(b.summary)}`)];
   }
   return [
+    ...own,
     stripMd(t.intro).split("\n")[0]!,
     ...t.branches.map(
       (b) =>
         `${b.label}: ${lowerFirst(b.summary)}. Incluye ${b.points.map((p) => pname(p, b)).join(", ")}.`,
     ),
-    ...summarize(material, 2),
   ];
 }
 
