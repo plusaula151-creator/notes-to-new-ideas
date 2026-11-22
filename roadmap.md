@@ -63,3 +63,8 @@
 - [x] 10 obras precargadas sin internet; «Estudiar este libro» crea el cuaderno y Milo genera resúmenes, flashcards, esquema, apuntes, autoevaluación y audio sin conexión
 - [x] Textos y archivos propios guardados en el dispositivo
 - [x] Resumen en audio basado en fuentes/apuntes del cuaderno; mascota de cada cuaderno en Mis mascotas y en el chat (nombre en el estado de carga)
+
+## Fuentes primero (nov 2026)
+- [ ] Resúmenes, Flashcards, Esquema de llaves, Autoevaluación y Audio salen de Fuentes y Apuntes; el nombre del cuaderno («h») nunca decide el tema ni trae relleno ajeno
+- [ ] Mascota asignada en Mis cuadernos (con opción de cambiarla) y nombre de la mascota en lugar de «Milo» en chat y herramientas
+- [ ] Autoevaluación con preguntas variadas y contextualizadas (definición, término, año, completar, afirmación correcta, causa) y botón «Otras preguntas»
