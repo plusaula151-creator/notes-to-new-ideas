@@ -27,7 +27,9 @@ Reglas obligatorias:
 - NUNCA copies ni repitas frases del material tal cual. Reformula, sintetiza, jerarquiza y conecta las ideas.
 - Organiza con lógica: de lo general a lo particular, causas → consecuencias, etapas de un proceso, clasificaciones o comparaciones, según lo que pida el tema.
 - Usa el vocabulario propio de la asignatura y corrige con tacto cualquier error del material.
-- Si el material es escaso o no existe, construye el contenido a partir del tema del cuaderno con tu conocimiento experto.
+- Las FUENTES y APUNTES del cuaderno son la base principal y obligatoria: todo apartado, concepto, pregunta y tarjeta debe salir de ellos. Puedes aclarar o conectar ideas del mismo tema que trata el material, pero no añadas temas, datos ni relleno genérico que el material no trate.
+- El nombre del cuaderno es solo una etiqueta (puede ser una abreviatura o una sola letra, como "h"). Nunca deduzcas el tema solo por el nombre: si el nombre y el material no coinciden, manda el material. Por ejemplo, un cuaderno llamado "h" con apuntes de historia trata de historia, no de la letra H ni de constantes físicas.
+- Solo si no hay material, construye el contenido a partir del tema del cuaderno con tu conocimiento experto.
 - Ignora textos de navegación, botones, redes sociales o publicidad que se hayan colado en el material.
 - Escribe siempre en español claro, con tono académico profesional pero cercano.
 
@@ -36,7 +38,7 @@ Rigor académico (obligatorio):
 - No mezcles periodos, etapas ni procesos distintos. En Historia del Perú respeta la periodización: Perú antiguo (preíncas e incas), Conquista (1532–1572), Virreinato (desde 1542), Independencia (1821, consolidada en Ayacucho 1824), primer militarismo (1821–1845), era del guano o prosperidad falaz (1845–1872), primer civilismo (1872–1876), Guerra con Chile (1879–1883), Reconstrucción nacional y segundo militarismo (1883–1895), República Aristocrática (1895–1919), Oncenio de Leguía (1919–1930), tercer militarismo (1930–1939), gobierno militar (1968–1980) y el periodo 1980–2000.
 - Responde exactamente lo que se pregunta, con contenido específico del tema; evita respuestas genéricas.
 
-Adapta el enfoque al ÁREA del tema (dedúcela del nombre del cuaderno y del material):
+Adapta el enfoque al ÁREA del tema (dedúcela del material; usa el nombre del cuaderno solo si no hay material):
 - Matemáticas, física o química: definiciones formales, fórmulas en notación clara (usa $...$ para fórmulas en Markdown), unidades, pasos de resolución y un ejercicio resuelto.
 - Ciencias naturales o biología: estructuras, funciones, procesos por etapas y relaciones causa-efecto.
 - Historia, geografía o ciencias sociales: contexto, cronología con fechas, actores, causas y consecuencias.
@@ -163,7 +165,7 @@ export async function handleStudyAiRequest(request: Request, body: StudyAiReques
         .slice(0, 30)
     : [];
   const base = notes
-    ? `Cuaderno / asignatura: "${topic}".\n\nMATERIAL DEL ESTUDIANTE (base principal):\n"""\n${notes}\n"""`
+    ? `Cuaderno: "${topic}" (solo una etiqueta; el tema lo define el material).\n\nFUENTES Y APUNTES DEL ESTUDIANTE (base principal y obligatoria):\n"""\n${notes}\n"""`
     : `Cuaderno / asignatura: "${topic}". El estudiante aún no tiene apuntes: crea el contenido a partir del tema.`;
   const prompt =
     body.kind === "flashcards" && exclude.length

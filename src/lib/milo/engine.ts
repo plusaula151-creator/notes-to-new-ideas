@@ -14,18 +14,28 @@ import {
 } from "@/lib/study-ai";
 import {
   basicTopicText,
-  dataTable,
   followUps,
   keyTerms,
-  makeQuiz,
   sentences,
   solveMath,
   summarize,
   webSearchMany,
 } from "@/lib/tutor";
+import {
+  cleanMaterial,
+  concepts,
+  facts,
+  isRich,
+  materialCards,
+  materialMindMap,
+  materialQuiz,
+  materialSummary,
+  materialTable,
+  meaningfulName,
+} from "./material";
 
 /** Versión del motor: al cambiarla, el contenido ya creado por Milo se vuelve a generar. */
-export const MILO_VERSION = "|milo2";
+export const MILO_VERSION = "|milo3";
 
 export const norm = (s: string) =>
   s
@@ -52,7 +62,8 @@ function hits(text: string, key: string) {
 
 /** Tema de la biblioteca que mejor encaja: el texto principal (nombre o pregunta) pesa mucho más que los apuntes. */
 export function findTopic(primary: string, secondary = ""): Topic | null {
-  const p = norm(primary);
+  // Un nombre de 1–2 letras («h») no identifica ningún tema: nunca se asocia a la letra H ni a constantes físicas.
+  const p = meaningfulName(primary) ? norm(primary) : "";
   // Cuadernos de la Biblioteca: su nombre es el título exacto de su tema (no se mezcla con otros temas).
   const own = TOPICS.find((t) => t.id.startsWith("library-") && norm(t.title).trim() === p.trim());
   if (own) return own;
@@ -73,6 +84,45 @@ export function findTopic(primary: string, secondary = ""): Topic | null {
   return bestScore >= 6 ? best : null;
 }
 
+/** Tema propio de un cuaderno de la Biblioteca (su nombre es el título exacto del tema). */
+function libraryTopic(name: string) {
+  const p = norm(name).trim();
+  return TOPICS.find((t) => t.id.startsWith("library-") && norm(t.title).trim() === p) ?? null;
+}
+
+/**
+ * Tema de la biblioteca para un cuaderno. Las fuentes y apuntes mandan: si hay material suficiente,
+ * solo vale un tema que el propio material confirme (2 o más de sus palabras clave), nunca el nombre por sí solo.
+ */
+export function notebookTopic(name: string, material: string): Topic | null {
+  const own = libraryTopic(name);
+  if (own) return own;
+  if (!isRich(material)) return findTopic(name, material);
+  const s = norm(cleanMaterial(material));
+  const n = meaningfulName(name) ? norm(name) : "";
+  let best: Topic | null = null;
+  let bestScore = 0;
+  for (const t of TOPICS) {
+    if (t.id.startsWith("library-")) continue;
+    const found = t.keys.filter((k) => hits(s, k) > 0);
+    const named = n && t.keys.some((k) => hits(n, k) > 0);
+    if (found.length < 2 && !(named && found.length >= 1)) continue;
+    const score = found.reduce((a, k) => a + Math.min(hits(s, k), 4) + k.length / 10, 0) + (named ? 3 : 0);
+    if (score > bestScore) {
+      best = t;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/** Cómo se arma el contenido: tema curado (Biblioteca o pocos apuntes) o material del cuaderno primero. */
+function plan(name: string, material: string) {
+  const own = libraryTopic(name);
+  const rich = isRich(material);
+  return { t: notebookTopic(name, material), materialFirst: rich && !own };
+}
+
 const plainBranch = (b: TopicBranch): MindBranch => ({
   label: b.label,
   summary: b.summary,
@@ -80,7 +130,7 @@ const plainBranch = (b: TopicBranch): MindBranch => ({
 });
 
 function notesBranch(material: string): MindBranch | null {
-  const ideas = summarize(material, 3);
+  const ideas = summarize(cleanMaterial(material), 3);
   if (!ideas.length) return null;
   return {
     label: "Tus apuntes",
@@ -139,14 +189,22 @@ function frameworkBranches(topic: string): MindBranch[] {
 
 // ---------- Esquema de llaves ----------
 export function miloMindMap(topic: string, material: string, extra = ""): AiMindMap {
-  const t = findTopic(topic, material);
+  const { t, materialFirst } = plan(topic, material);
+  if (materialFirst) {
+    const map = materialMindMap(topic, material);
+    // Solo si el material da muy pocos apartados se completa con el tema que el propio material confirma.
+    if (map.branches.length < 3 && t)
+      map.branches.push(...t.branches.slice(0, 4 - map.branches.length).map(plainBranch));
+    if (map.branches.length >= 2) return map;
+  }
   if (t) {
     const branches = t.branches.slice(0, 6).map(plainBranch);
     const mine = notesBranch(material);
     if (mine) branches.push(mine);
     return { center: t.title, branches };
   }
-  const map = localMindMap(topic, joinText(material, extra));
+  const text = joinText(material, extra);
+  const map = facts(text).length >= 2 ? materialMindMap(topic, text) : localMindMap(topic, text);
   if (map.branches.length >= 2) return map;
   return { center: topic, branches: [...map.branches, ...frameworkBranches(topic)].slice(0, 6) };
 }
@@ -246,18 +304,21 @@ function frameworkSummary(topic: string) {
 }
 
 export function miloSummary(topic: string, material: string, extra = "") {
-  const t = findTopic(topic, material);
+  const { t, materialFirst } = plan(topic, material);
+  if (materialFirst) return materialSummary(topic, material);
   if (t) return topicSummary(t, material);
   const text = joinText(material, extra);
+  if (facts(text).length >= 2) return materialSummary(topic, text);
   if (sentences(text).length >= 2) return textSummary(topic, text);
   return frameworkSummary(topic);
 }
 
 // ---------- Apuntes asistidos ----------
 export function miloNotes(topic: string, material: string, extra = "") {
-  const t = findTopic(topic, material);
+  const { t: found, materialFirst } = plan(topic, material);
+  const t = materialFirst ? null : found;
   if (t) {
-    const mine = summarize(material, 4);
+    const mine = summarize(cleanMaterial(material), 4);
     const sections = t.branches.flatMap((b, i) => [
       `## ${i + 1}. ${b.label}`,
       `- ${dot(b.summary)}`,
@@ -289,14 +350,16 @@ export function miloNotes(topic: string, material: string, extra = "") {
       `3. ${t.apply[0]?.[0] ?? `Explica con un ejemplo propio qué es **${b1?.points[0]?.label ?? t.title}**.`}`,
     ].join("\n");
   }
-  const text = joinText(material, extra);
-  let map = localMindMap(topic, text);
+  const text = materialFirst ? material : joinText(material, extra);
+  let map = facts(text).length >= 2 ? materialMindMap(topic, text) : localMindMap(topic, text);
   if (map.branches.length < 2)
     map = { center: topic, branches: [...map.branches, ...frameworkBranches(topic)].slice(0, 6) };
-  const terms = keyTerms(text, 8);
-  const lines = summarize(text, 3);
+  const cs = concepts(text, 8).map((c) => c.term);
+  const terms = cs.length >= 3 ? cs : keyTerms(cleanMaterial(text), 8);
+  const lines = summarize(cleanMaterial(text), 3);
+  const about = meaningfulName(topic) ? topic : "este tema";
   return [
-    `# ${topic}`,
+    `# ${map.center}`,
     ...map.branches.flatMap((b, i) => [
       `## ${i + 1}. ${b.label}`,
       `- ${dot(b.summary)}`,
@@ -311,9 +374,9 @@ export function miloNotes(topic: string, material: string, extra = "") {
       ? lines.map((s) => `- ${clip(s, 200)}`)
       : map.branches.slice(0, 3).map((b) => `- **${b.label}:** ${dot(b.summary)}`)),
     "## Preguntas de autoestudio",
-    `1. ¿Qué es **${cap(terms[0] ?? map.branches[0]!.label)}** y por qué es importante en ${topic}?`,
-    `2. ¿Cómo se relacionan **${cap(terms[1] ?? map.branches[1]?.label ?? topic)}** y **${cap(terms[2] ?? map.branches[0]!.label)}**?`,
-    `3. Propón un ejemplo de la vida diaria donde se aplique ${topic}.`,
+    `1. ¿Qué es **${cap(terms[0] ?? map.branches[0]!.label)}** y por qué es importante en ${about}?`,
+    `2. ¿Cómo se relacionan **${cap(terms[1] ?? map.branches[1]?.label ?? about)}** y **${cap(terms[2] ?? map.branches[0]!.label)}**?`,
+    `3. Explica con un dato de tus fuentes qué papel cumple **${cap(terms[0] ?? map.branches[0]!.label)}** en ${about}.`,
   ].join("\n");
 }
 
@@ -476,11 +539,17 @@ export function miloFlashcards(
   exclude: string[] = [],
   seed = 1,
 ): AiFlashcard[] {
-  const t = findTopic(topic, material);
-  let pool = [
-    ...(t ? topicCards(t) : []),
-    ...localFlashcards(t?.title ?? topic, joinText(material, extra)),
-  ];
+  const { t, materialFirst } = plan(topic, material);
+  let pool: AiFlashcard[];
+  if (materialFirst) {
+    // Fuentes y apuntes primero; el tema solo completa si el propio material lo confirma y faltan tarjetas.
+    pool = materialCards(topic, material);
+    if (pool.length < 10 && t) pool = [...pool, ...topicCards(t)];
+  } else {
+    const text = joinText(material, extra);
+    const mine = facts(text).length >= 2 ? materialCards(topic, text) : localFlashcards(t?.title ?? topic, text);
+    pool = [...(t ? topicCards(t) : []), ...mine];
+  }
   if (pool.length < 6) pool = [...pool, ...frameworkCards(topic)];
   const seen = new Set<string>();
   pool = pool.filter((c) => {
@@ -528,10 +597,12 @@ export async function miloStudy(
   material: string,
   opts: { exclude?: string[]; seed?: number; online?: boolean } = {},
 ): Promise<StudyAiResult> {
-  const extra =
-    opts.online && !findTopic(topic, material) && sentences(material).length < 3
-      ? await webText(topic)
+  // La web solo completa cuadernos casi vacíos y nunca busca un nombre ambiguo como «h»: busca el concepto principal del material.
+  const query =
+    opts.online && !notebookTopic(topic, material) && facts(material).length < 3
+      ? (concepts(material, 1)[0]?.term ?? (meaningfulName(topic) ? topic : ""))
       : "";
+  const extra = query ? await webText(query) : "";
   return miloStudySync(kind, topic, material, extra, opts.exclude ?? [], opts.seed ?? Date.now());
 }
 
@@ -712,9 +783,10 @@ export function miloReply(
   notes: string,
   subject: string,
   firstName = "",
+  tutorName = "Nubi",
 ): MiloReply {
   const q = norm(question.trim());
-  const nbTopic = findTopic(subject, notes);
+  const nbTopic = notebookTopic(subject, notes);
   if (!q) return { text: "¡Escríbeme tu duda y la resolvemos juntos! 😊", chips: [] };
   if (/^(hola|buenas|hey|buenos|holi)/.test(q) && q.length < 30) {
     const ideas = nbTopic
@@ -724,7 +796,7 @@ export function miloReply(
           .join(", ")}.`
       : "";
     return {
-      text: `¡Hola${firstName ? `, ${firstName}` : ""}! 👋 Soy **Milo**, tu tutor. Estoy listo para ayudarte con **${subject}**.${ideas}\n\nPuedo explicarte conceptos, resumir tus apuntes, hacerte preguntas de práctica o resolver ejercicios. ¿Por dónde empezamos?`,
+      text: `¡Hola${firstName ? `, ${firstName}` : ""}! 👋 Soy **${tutorName}**, tu compañero de estudio. Estoy listo para ayudarte con **${subject}**.${ideas}\n\nPuedo explicarte conceptos, resumir tus apuntes, hacerte preguntas de práctica o resolver ejercicios. ¿Por dónde empezamos?`,
       chips: nbTopic ? topicChips(nbTopic) : followUps(question, subject),
     };
   }
@@ -874,38 +946,114 @@ export function toolsMaterial(material: string, generated: (string | undefined)[
 
 export type MiloQuizItem = { question: string; options: string[]; answer: string };
 
+/** Autoevaluación de un tema curado: mezcla 5 formatos (descripción → concepto, concepto → descripción, apartado, orden y afirmación correcta). */
+function topicQuiz(title: string, branches: MindBranch[], count: number, seed: number): MiloQuizItem[] {
+  if (count <= 0) return [];
+  const rand = mulberry32(seed);
+  const all = branches.flatMap((b) => b.points.filter((p) => p.detail).map((p) => ({ b, p, name: pname(p, b) })));
+  const pickOptions = (answer: string, pool: string[]) => {
+    const others = [...new Set(shuffle(pool, rand).filter((x) => x && norm(x) !== norm(answer)))].slice(0, 3);
+    return others.length === 3 ? shuffle([answer, ...others], rand) : null;
+  };
+  type Gen = { id: string; make: () => MiloQuizItem | null };
+  const desc: Gen[] = all.map(({ b, p, name }) => ({
+    id: name,
+    make: () => {
+      const near = all.filter((x) => x.b === b && x.p !== p).map((x) => x.name);
+      const far = all.filter((x) => x.b !== b).map((x) => x.name);
+      const options = pickOptions(name, [...shuffle(near, rand).slice(0, 2), ...far]);
+      return options && { question: `¿Qué concepto corresponde a esta descripción? «${dot(cap(p.detail))}»`, options, answer: name };
+    },
+  }));
+  const define: Gen[] = all.map(({ b, p, name }) => ({
+    id: name,
+    make: () => {
+      const answer = clip(dot(cap(p.detail)), 120);
+      const options = pickOptions(answer, all.filter((x) => x.p !== p).map((x) => clip(dot(cap(x.p.detail)), 120)));
+      return options && { question: `En ${title}, ¿qué describe mejor a «${name}» (${b.label})?`, options, answer };
+    },
+  }));
+  const branch: Gen[] =
+    branches.length >= 4
+      ? all.map(({ b, name }) => ({
+          id: name,
+          make: () => {
+            const options = pickOptions(b.label, branches.map((x) => x.label));
+            return options && { question: `¿En qué apartado de ${title} se estudia «${name}»?`, options, answer: b.label };
+          },
+        }))
+      : [];
+  const order: Gen[] = branches
+    .filter((b) => (b as TopicBranch).ordered && b.points.length >= 3)
+    .flatMap((b) =>
+      b.points.slice(0, -1).map((p, j) => ({
+        id: `${p.label}>`,
+        make: () => {
+          const next = b.points[j + 1]!;
+          const options = pickOptions(next.label, [...b.points.filter((x) => x !== next && x !== p).map((x) => x.label), ...all.filter((x) => x.b !== b).map((x) => x.name)]);
+          return options && { question: `En «${b.label}», ¿qué viene justo después de «${p.label}»?`, options, answer: next.label };
+        },
+      })),
+    );
+  const truth: Gen[] = all.map(({ p, name }) => ({
+    id: name,
+    make: () => {
+      const answer = clip(`${name}: ${lowerFirst(p.detail)}`, 130);
+      const wrong = all.filter((x) => x.p !== p).map((x) => clip(`${name}: ${lowerFirst(x.p.detail)}`, 130));
+      const options = pickOptions(answer, wrong);
+      return options && { question: `¿Cuál de estas afirmaciones sobre ${title} es correcta?`, options, answer };
+    },
+  }));
+  const lists = shuffle([desc, define, branch, order, truth].filter((l) => l.length), rand).map((l) => shuffle(l, rand));
+  const used = new Set<string>();
+  const out: MiloQuizItem[] = [];
+  let progress = true;
+  while (out.length < count && progress) {
+    progress = false;
+    for (const list of lists) {
+      if (out.length >= count) break;
+      while (list.length) {
+        const g = list.shift()!;
+        if (used.has(g.id)) continue;
+        const q = g.make();
+        if (!q) continue;
+        used.add(g.id);
+        out.push(q);
+        progress = true;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 /**
- * Cuestionario: si el tema está en la biblioteca, las preguntas salen de sus etapas y conceptos (exactas);
- * los apuntes del estudiante aportan como máximo 2 preguntas. Si no, se usan apuntes + contenido generado.
+ * Autoevaluación. Con fuentes y apuntes suficientes, todas las preguntas salen de ellos (definiciones, términos,
+ * años, completar, afirmación correcta y causas). Con pocos apuntes y un tema reconocido, el tema curado aporta
+ * el resto. `seed` cambia la selección y el orden («Otras preguntas»).
  */
 export function miloQuiz(
   topic: string,
   material: string,
   count = 5,
   generated = "",
+  seed = 7,
 ): MiloQuizItem[] {
-  const t = findTopic(topic, material);
-  const own = t ? makeQuiz(material, 2) : makeQuiz(joinText(material, generated), count);
-  if (!t && own.length >= 3) return own;
-  const branches: MindBranch[] = t ? t.branches : frameworkBranches(topic);
-  const all = branches.flatMap((b) => b.points.map((p) => ({ b, p, name: pname(p, b) })));
-  const rand = mulberry32(7);
-  const extra = shuffle(all, rand)
-    .slice(0, count - own.length)
-    .map(({ b, p, name }) => {
-      const near = all.filter((x) => x.b === b && x.p !== p).map((x) => x.name);
-      const far = shuffle(
-        all.filter((x) => x.b !== b).map((x) => x.name),
-        rand,
-      );
-      const options = [name, ...[...near, ...far].slice(0, 3)].sort((a, c) => a.localeCompare(c));
-      return {
-        question: `¿Qué concepto corresponde a esta descripción? «${dot(cap(p.detail))}»`,
-        options,
-        answer: name,
-      };
-    });
-  return [...own, ...extra];
+  const { t, materialFirst } = plan(topic, material);
+  if (materialFirst) {
+    const own = materialQuiz(topic, material, count, seed);
+    if (own.length >= count) return own;
+    if (t) return [...own, ...topicQuiz(t.title, t.branches, count - own.length, seed)];
+    if (own.length >= 3) return own;
+    return [...own, ...topicQuiz(topic, frameworkBranches(topic), count - own.length, seed)];
+  }
+  if (t) {
+    const own = materialQuiz(topic, material, 2, seed);
+    return [...own, ...topicQuiz(t.title, t.branches, count - own.length, seed)];
+  }
+  const own = materialQuiz(topic, joinText(material, generated), count, seed);
+  if (own.length >= 3) return own;
+  return [...own, ...topicQuiz(topic, frameworkBranches(topic), count - own.length, seed)];
 }
 
 /**
@@ -913,11 +1061,11 @@ export function miloQuiz(
  * Solo si apenas hay material, se completa con la biblioteca del tema o un esquema general.
  */
 export function miloAudioLines(topic: string, material: string, generated = "") {
-  const own = summarize(material, 6);
+  const own = summarize(cleanMaterial(material), 6);
   if (own.length >= 3) return own;
-  const t = findTopic(topic, material);
+  const t = notebookTopic(topic, material);
   if (!t) {
-    const own = summarize(joinText(material, generated), 5);
+    const own = summarize(cleanMaterial(joinText(material, generated)), 5);
     return own.length >= 3
       ? own
       : [...own, ...frameworkBranches(topic).map((b) => `${b.label}: ${dot(b.summary)}`)];
@@ -933,9 +1081,13 @@ export function miloAudioLines(topic: string, material: string, generated = "") 
 }
 
 export function miloTable(topic: string, material: string, generated = "") {
-  const t = findTopic(topic, material);
+  const { t, materialFirst } = plan(topic, material);
+  if (materialFirst) {
+    const own = materialTable(material);
+    if (own.length >= 4 || !t) return own;
+  }
   if (!t) {
-    const own = dataTable(joinText(material, generated)).filter((r) => r.context);
+    const own = materialTable(joinText(material, generated));
     if (own.length >= 4) return own;
     const text = norm(material);
     return [

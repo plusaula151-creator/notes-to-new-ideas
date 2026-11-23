@@ -32,7 +32,7 @@ export type Notebook = {
   tasks: { id: string; title: string; done: boolean }[];
   sources?: { id: string; title: string; kind: "link" | "texto" | "archivo"; url?: string; summary?: string[]; points?: string[]; ideas?: string[] }[];
   /** Estado del Studio (se guarda con el cuaderno en localStorage). */
-  studio?: { known?: number[]; review?: number[]; quiz?: Record<string, string>; tool?: string; card?: number; rewarded?: boolean; feeling?: string; nextReview?: string; ai?: import("@/lib/study-ai").AiStudio };
+  studio?: { known?: number[]; review?: number[]; quiz?: Record<string, string>; quizSeed?: number; tool?: string; card?: number; rewarded?: boolean; feeling?: string; nextReview?: string; ai?: import("@/lib/study-ai").AiStudio };
 };
 export type Activity = { id: string; title: string; date: string; type: string; subject: string; tone?: string };
 export const toneOptions = ["mint", "sky", "peach", "lilac", "yellow", "coral", "rose", "teal", "ocean", "lime", "sand", "grape"] as const;
@@ -189,6 +189,11 @@ export const streakPets: StreakPet[] = [
   { id: "diamond", name: "Rombo Raro", shape: "diamond", cost: 70 },
   { id: "heart", name: "Corazón Motivador", shape: "heart", cost: 80 },
 ];
+
+/** Mascota asignada a un cuaderno (Nubi si no tiene una válida): da nombre y cara al chat y a las herramientas. */
+export function notebookPet(companion?: string) {
+  return streakPets.find((p) => p.id === companion) ?? streakPets[0]!;
+}
 
 export type AccessoryCategory = "lentes" | "gorros" | "manos";
 export type Accessory = { id: string; name: string; emoji: string; category: AccessoryCategory; cost: number };

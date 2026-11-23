@@ -1,4 +1,4 @@
-// Flashcards generadas por IA a partir del cuaderno; si la IA no está disponible, las crea Milo.
+// Flashcards generadas por IA a partir del cuaderno; si la IA no está disponible, las crea el motor interno.
 import { useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Lightbulb, RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -16,12 +16,12 @@ export function AiFlashcards({ notebook: n, update }: { notebook: Notebook; upda
   const ready = Boolean(ai.aiValue?.length);
   const cards = ready ? ai.aiValue! : miloFlashcards(n.name, ai.material);
 
-  if (ai.loading && !ready) return <div className="ai-loading"><Shimmer>Milo está creando tus flashcards…</Shimmer></div>;
+  if (ai.loading && !ready) return <div className="ai-loading"><Shimmer>{`${ai.pet} está creando tus flashcards…`}</Shimmer></div>;
   if (!cards.length)
     return (
       <div className="tools-empty">
         <h3>Aún no hay tarjetas</h3>
-        <p className="text-muted-foreground">Añade apuntes o fuentes al cuaderno y Milo creará tus tarjetas.</p>
+        <p className="text-muted-foreground">Añade apuntes o fuentes al cuaderno y {ai.pet} creará tus tarjetas.</p>
         <Button onClick={() => void ai.generate()}><Sparkles />Crear flashcards</Button>
       </div>
     );
@@ -47,7 +47,7 @@ export function AiFlashcards({ notebook: n, update }: { notebook: Notebook; upda
 
   return (
     <div className="flash-studio">
-      <AiStatus engine={ai.engine} ready={ready} fresh={ai.fresh} loading={ai.loading} onGenerate={() => void ai.generate()} label="Crear mazo" regenerateLabel="Nuevo mazo" />
+      <AiStatus engine={ai.engine} ready={ready} fresh={ai.fresh} loading={ai.loading} onGenerate={() => void ai.generate()} label="Crear mazo" regenerateLabel="Nuevo mazo" by={ai.pet} />
       <div className="flash-meta">
         <span className="pill lilac">Tarjeta {cur + 1} de {cards.length}</span>
         <span className="pill mint"><Check size={14} />Lo sé: {known.length}</span>

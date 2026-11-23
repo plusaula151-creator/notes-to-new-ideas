@@ -30,7 +30,7 @@ export type AiStudio = {
 };
 
 /** Versión del formato por tipo: al cambiarla se vuelve a generar con IA el contenido guardado. */
-export const KIND_VERSION: Record<AiKind, string> = { mindmap: "llaves2:", flashcards: "fc2:", summary: "res2:", notes: "ap2:" };
+export const KIND_VERSION: Record<AiKind, string> = { mindmap: "llaves3:", flashcards: "fc3:", summary: "res3:", notes: "ap3:" };
 
 /** Material de estudio que recibe la IA: apuntes + ideas de las fuentes del cuaderno. */
 export function studyMaterial(n: { notes: string; sources?: { title: string; summary?: string[]; points?: string[]; ideas?: string[] }[] }) {

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
-import type { Notebook } from "@/lib/aulaplus";
+import { notebookPet, type Notebook } from "@/lib/aulaplus";
 import {
   contentKey,
   KIND_VERSION,
@@ -22,6 +22,7 @@ import {
 } from "@/lib/study-ai";
 import { MILO_VERSION, miloMindMap, miloStudy, miloSummary } from "@/lib/milo/engine";
 import { aiPaused, isOnline, pauseAi } from "@/lib/ai-availability";
+import { meaningfulName } from "@/lib/milo/material";
 
 type Value<K extends AiKind> = K extends "mindmap" ? AiMindMap : K extends "flashcards" ? AiFlashcard[] : string;
 
@@ -50,7 +51,8 @@ export function useStudyAi<K extends AiKind>(n: Notebook, update: ((n: Notebook)
     let result: StudyAiResult;
     let engine: AiEngine = "ai";
     try {
-      if (!isOnline() || aiPaused()) throw new StudyAiError("unavailable", "IA externa en pausa");
+      // Sin material y con un nombre ambiguo («h») la IA solo adivinaría el tema: lo resuelve el motor interno.
+      if (!isOnline() || aiPaused() || (!material.trim() && !meaningfulName(n.name))) throw new StudyAiError("unavailable", "IA externa en pausa");
       result = await requestStudyAi(kind, n.name, material, prev);
     } catch (error) {
       const code = error instanceof StudyAiError ? error.code : "unavailable";
@@ -78,11 +80,11 @@ export function useStudyAi<K extends AiKind>(n: Notebook, update: ((n: Notebook)
 
   const aiValue = cached ? ("data" in cached ? cached.data : cached.markdown) : undefined;
   const engine: AiEngine = cached?.engine ?? "ai";
-  return { aiValue: aiValue as Value<K> | undefined, engine, fresh, loading, generate, material };
+  return { aiValue: aiValue as Value<K> | undefined, engine, fresh, loading, generate, material, pet: notebookPet(n.companion).name };
 }
 
-export function AiStatus({ engine, ready, fresh, loading, onGenerate, label, regenerateLabel = "Regenerar" }: { engine: AiEngine; ready: boolean; fresh: boolean; loading: boolean; onGenerate: () => void; label: string; regenerateLabel?: string }) {
-  const name = engine === "milo" || !ready ? "Creado por Milo" : "Generado con IA";
+export function AiStatus({ engine, ready, fresh, loading, onGenerate, label, regenerateLabel = "Regenerar", by }: { engine: AiEngine; ready: boolean; fresh: boolean; loading: boolean; onGenerate: () => void; label: string; regenerateLabel?: string; by: string }) {
+  const name = engine === "milo" || !ready ? `Creado por ${by}` : "Generado con IA";
   return (
     <div className="ai-status">
       <span className="pill lilac"><Sparkles size={12} />{ready && !fresh ? `${name} · tus apuntes cambiaron` : name}</span>
@@ -131,10 +133,10 @@ export function AiMindMapView({ notebook: n, update }: { notebook: Notebook; upd
   const ai = useStudyAi(n, update, "mindmap", true);
   const ready = Boolean(ai.aiValue);
   const map: AiMindMap = (ai.aiValue && sanitizeMindMap(ai.aiValue, n.name)) || miloMindMap(n.name, ai.material);
-  if (ai.loading && !ready) return <div className="ai-loading"><Shimmer>Milo está construyendo tu esquema de llaves…</Shimmer></div>;
+  if (ai.loading && !ready) return <div className="ai-loading"><Shimmer>{`${ai.pet} está construyendo tu esquema de llaves…`}</Shimmer></div>;
   return (
     <div className="brace-map-wrap">
-      <AiStatus engine={ai.engine} ready={ready} fresh={ai.fresh} loading={ai.loading} onGenerate={() => void ai.generate()} label="Crear esquema" />
+      <AiStatus engine={ai.engine} ready={ready} fresh={ai.fresh} loading={ai.loading} onGenerate={() => void ai.generate()} label="Crear esquema" by={ai.pet} />
       <div className="brace-scroll" role="figure" aria-label={`Esquema de llaves de ${map.center}`}>
         <div className={`brace-map tone-${n.tone}`}>
           <div className="brace-row">
@@ -169,10 +171,10 @@ export function AiSummaryView({ notebook: n, update }: { notebook: Notebook; upd
   const ai = useStudyAi(n, update, "summary", true);
   const ready = Boolean(ai.aiValue);
   const markdown = ai.aiValue ?? miloSummary(n.name, ai.material);
-  if (ai.loading && !ready) return <div className="ai-loading"><Shimmer>Milo está preparando tu resumen…</Shimmer></div>;
+  if (ai.loading && !ready) return <div className="ai-loading"><Shimmer>{`${ai.pet} está preparando tu resumen…`}</Shimmer></div>;
   return (
     <>
-      <AiStatus engine={ai.engine} ready={ready} fresh={ai.fresh} loading={ai.loading} onGenerate={() => void ai.generate()} label="Crear resumen" />
+      <AiStatus engine={ai.engine} ready={ready} fresh={ai.fresh} loading={ai.loading} onGenerate={() => void ai.generate()} label="Crear resumen" by={ai.pet} />
       <div className="ai-doc"><MessageResponse>{markdown}</MessageResponse></div>
     </>
   );
@@ -187,17 +189,17 @@ export function AiNotesAssist({ notebook: n, update, onInsert }: { notebook: Not
       <div className="section-heading">
         <div>
           <h3><Sparkles size={16} /> Apuntes asistidos por IA</h3>
-          <p className="text-muted-foreground text-sm">Milo ordena tus apuntes guardados en un esquema claro con secciones, términos clave y preguntas.</p>
+          <p className="text-muted-foreground text-sm">{ai.pet} ordena tus fuentes y apuntes en un esquema claro con secciones, términos clave y preguntas.</p>
         </div>
         <Button size="sm" disabled={ai.loading} onClick={() => void ai.generate()}>
           <RefreshCw className={ai.loading ? "animate-spin" : ""} />
-          {fromAi ? "Reorganizar con Milo" : "Organizar con Milo"}
+          {fromAi ? `Reorganizar con ${ai.pet}` : `Organizar con ${ai.pet}`}
         </Button>
       </div>
-      {ai.loading && !fromAi && <Shimmer>Milo está organizando tus apuntes…</Shimmer>}
+      {ai.loading && !fromAi && <Shimmer>{`${ai.pet} está organizando tus apuntes…`}</Shimmer>}
       {markdown && (
         <>
-          <span className="pill lilac"><Sparkles size={12} />{ai.engine === "milo" ? "Creado por Milo" : "Generado con IA"}{ai.fresh ? "" : " · tus apuntes cambiaron"}</span>
+          <span className="pill lilac"><Sparkles size={12} />{ai.engine === "milo" ? `Creado por ${ai.pet}` : "Generado con IA"}{ai.fresh ? "" : " · tus apuntes cambiaron"}</span>
           <div className="ai-doc"><MessageResponse>{markdown}</MessageResponse></div>
           <div className="flex gap-2 flex-wrap">
             <Button size="sm" onClick={() => { onInsert(markdown); toast.success("Esquema añadido a tus apuntes"); }}><Plus />Añadir a mis apuntes</Button>

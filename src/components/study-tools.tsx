@@ -10,20 +10,22 @@ import {
   X,
   RotateCcw,
   Gauge,
+  Shuffle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Notebook, Wallet, SessionFeeling } from "@/lib/aulaplus";
-import { sessionReward, nextReviewDays } from "@/lib/aulaplus";
+import { sessionReward, nextReviewDays, notebookPet } from "@/lib/aulaplus";
 import { studyMaterial } from "@/lib/study-ai";
 import { miloAudioLines, miloQuiz, miloTable, toolsMaterial } from "@/lib/milo/engine";
 import { Coins, Smile, Meh, Frown } from "lucide-react";
 import { toast } from "sonner";
-import mascot from "@/assets/pet-cloud.png";
 import { AiMindMapView } from "./ai-study";
+import { StreakPetAvatar } from "./streak-pet";
 
 type Tool = "map" | "quiz" | "table" | "audio";
 
-function AudioPlayer({ title, lines }: { title: string; lines: string[] }) {
+function AudioPlayer({ title, lines, companion }: { title: string; lines: string[]; companion?: string | undefined }) {
+  const pet = notebookPet(companion);
   const script = `Resumen de ${title}. ${lines.join(" ")}`;
   const total = Math.max(8, Math.round(script.split(/\s+/).length / 2.6));
   const [pos, setPos] = useState(0);
@@ -81,15 +83,11 @@ function AudioPlayer({ title, lines }: { title: string; lines: string[] }) {
   return (
     <div className="audio-player">
       <div className="audio-top">
-        <img
-          src={mascot}
-          alt=""
-          width={64}
-          height={64}
-          className={playing ? "audio-pet talking" : "audio-pet"}
-        />
+        <span className={playing ? "audio-pet talking" : "audio-pet"}>
+          <StreakPetAvatar custom={{ pet: pet.id, skin: "normal", accessories: [] }} size={64} animated={false} />
+        </span>
         <div className="flex-1 min-w-0">
-          <small className="subtitle">Resumen en audio · Milo</small>
+          <small className="subtitle">Resumen en audio · {pet.name}</small>
           <h3 className="truncate">{title}</h3>
         </div>
         <div className={`audio-wave ${playing ? "on" : ""}`} aria-hidden>
@@ -211,7 +209,7 @@ export function StudyTools({
     setToolState(t);
     save({ tool: t });
   };
-  // Apuntes + fuentes + resumen ya generado; si no alcanza, Milo completa con su biblioteca del tema.
+  // Fuentes y apuntes primero; el resumen ya generado y la biblioteca del tema solo completan cuadernos con poco material.
   const text = studyMaterial(notebook);
   const generated = toolsMaterial("", [studio.ai?.summary?.markdown, studio.ai?.notes?.markdown]);
   if (tool === "map")
@@ -221,7 +219,8 @@ export function StudyTools({
         <AiMindMapView notebook={notebook} update={update} />
       </div>
     );
-  const quiz = miloQuiz(notebook.name, text, 5, generated);
+  const quizSeed = typeof studio.quizSeed === "number" ? studio.quizSeed : 7;
+  const quiz = miloQuiz(notebook.name, text, 6, generated, quizSeed);
   const table = miloTable(notebook.name, text, generated);
   const summary = miloAudioLines(notebook.name, text, generated);
   const pick = (i: number, o: string) => {
@@ -233,7 +232,7 @@ export function StudyTools({
   return (
     <div className="study-tools">
       {!only && <ToolSwitch tool={tool} setTool={setTool} />}
-      {tool === "audio" && <AudioPlayer title={notebook.name} lines={summary} />}
+      {tool === "audio" && <AudioPlayer title={notebook.name} lines={summary} companion={notebook.companion} />}
       {tool === "quiz" && (
         <div className="quiz">
           {quiz.length === 0 && (
@@ -246,6 +245,7 @@ export function StudyTools({
               <span className="pill mint">
                 Aciertos: {score} / {quiz.length}
               </span>
+              <div className="flex gap-2 flex-wrap">
               <Button
                 size="sm"
                 variant="ghost"
@@ -257,6 +257,18 @@ export function StudyTools({
                 <RotateCcw />
                 Reintentar
               </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setPicked({});
+                  save({ quiz: {}, rewarded: false, quizSeed: quizSeed + 1 });
+                }}
+              >
+                <Shuffle />
+                Otras preguntas
+              </Button>
+              </div>
             </div>
           )}
           {quiz.length > 0 &&

@@ -1520,6 +1520,7 @@ select {
 .audio-top { display: flex; align-items: center; gap: 12px; }
 .audio-pet { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; }
 .audio-pet.talking { animation: pet-bob .6s ease-in-out infinite alternate; }
+span.audio-pet { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: visible; }
 @keyframes pet-bob { to { transform: translateY(-4px) rotate(-3deg); } }
 .audio-wave { display: flex; gap: 3px; align-items: center; height: 36px; }
 .audio-wave span { width: 4px; height: 8px; border-radius: 4px; background: var(--primary); opacity: .5; }

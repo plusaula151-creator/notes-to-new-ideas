@@ -8,7 +8,13 @@ export const plain = (s: string) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 const cap = (s = "") => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
-const lowerFirst = (s = "") => (s && !/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\s+[A-ZÁÉÍÓÚÑ]/.test(s) ? s[0]!.toLowerCase() + s.slice(1) : s);
+/** Minúscula inicial salvo que la frase empiece con un nombre propio («Cristóbal Colón…», «Colón…»). */
+function lowerFirst(s = "", names: Concept[] = []) {
+  if (!s) return s;
+  const first = plain(s.split(/\s+/)[0] ?? "");
+  const proper = !LEAD.has(first) && (/^\p{Lu}\p{Ll}+\s+\p{Lu}/u.test(s) || names.some((n) => n.kind === "name" && plain(s).startsWith(n.key)));
+  return proper ? s : s[0]!.toLowerCase() + s.slice(1);
+}
 const dot = (s = "") => (/[.!?…»)]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 const noDot = (s = "") => s.trim().replace(/[.;:,]+$/, "");
 export const clip = (s: string, max: number) => {
@@ -71,13 +77,16 @@ const STOP = new Set(
 );
 const LEAD = new Set("en el los las un una unos unas por para con desde durante tras segun hacia al del de y o e su sus este esta estos estas ese esa aquel aquella cuando como que si no ya hoy".split(" "));
 
-export type Concept = { term: string; key: string; kind: "name" | "word"; count: number };
+/** `art` es el artículo con que aparece un término común («la» clorofila): solo se intercambian términos del mismo género y número. */
+export type Concept = { term: string; key: string; kind: "name" | "word"; count: number; art?: string };
 
 const wordRe = (key: string) => new RegExp(`(^|[^a-z0-9])${escapeRe(key)}(?![a-z0-9])`);
 const countIn = (ptext: string, key: string) => (ptext.match(new RegExp(`(^|[^a-z0-9])${escapeRe(key)}(?![a-z0-9])`, "g")) ?? []).length;
 export const hasTerm = (fact: string, key: string) => wordRe(key).test(plain(fact));
+const ADJ = /(al|ar|ico|ica|icos|icas|oso|osa|osos|osas|ivo|iva|ivos|ivas|ular|ulares|ente|entes|ante|antes|ino|ina|ano|ana|ario|aria|ales|ares|ido|ida|ado|ada)$/;
+const ART_CLASS: Record<string, string> = { el: "m", del: "m", al: "m", un: "m", la: "f", una: "f", los: "mp", unos: "mp", las: "fp", unas: "fp" };
 
-/** Conceptos clave del material: nombres propios («Cristóbal Colón», «Reyes Católicos») y términos que se repiten. */
+/** Conceptos clave del material: nombres propios («Cristóbal Colón», «Reyes Católicos») y sustantivos que aparecen con artículo («la clorofila», «la fase luminosa»). */
 export function concepts(text: string, max = 8): Concept[] {
   const clean = cleanMaterial(text);
   const p = plain(clean);
@@ -90,26 +99,43 @@ export function concepts(text: string, max = 8): Concept[] {
     const term = words.join(" ");
     const key = plain(term);
     if (key.length < 3 || STOP.has(key) || LEAD.has(key)) continue;
-    // Una sola palabra en mayúscula que también aparece en minúscula es una palabra común al inicio de frase.
-    if (words.length === 1 && new RegExp(`(^|[^\\p{L}])${escapeRe(term.toLowerCase())}(?![\\p{L}])`, "u").test(clean)) continue;
+    if (words.length === 1) {
+      // Una palabra en mayúscula solo es nombre propio si aparece también en mitad de una frase y nunca en minúscula.
+      if (new RegExp(`(^|[^\\p{L}])${escapeRe(term.toLowerCase())}(?![\\p{L}])`, "u").test(clean)) continue;
+      if (!new RegExp(`[\\p{L},;]\\s+${escapeRe(term)}(?![\\p{L}])`, "u").test(clean)) continue;
+    }
     if (!names.has(key)) names.set(key, { term, key, kind: "name", count: countIn(p, key) });
   }
   // Quita nombres de una palabra que ya forman parte de otro más largo («Colón» dentro de «Cristóbal Colón»), salvo que aparezcan solos a menudo.
   const nameList = [...names.values()].filter(
     (n) => !(n.key.split(" ").length === 1 && [...names.values()].some((o) => o !== n && o.key.split(" ").length > 1 && wordRe(n.key).test(o.key) && o.count >= n.count - 1)),
   );
-  const counts = new Map<string, { term: string; count: number }>();
-  for (const w of clean.match(/[a-záéíóúñü]{5,}/g) ?? []) {
-    const key = plain(w);
-    if (STOP.has(key)) continue;
-    const prev = counts.get(key);
-    counts.set(key, { term: prev?.term ?? w, count: (prev?.count ?? 0) + 1 });
+  const nouns = new Map<string, { term: string; withArt: number; arts: Map<string, number> }>();
+  const np = /(?<!\p{L})(el|la|los|las|del|al|un|una|unos|unas)\s+([a-záéíóúñü]{4,})(?:\s+([a-záéíóúñü]{4,}))?(?!\p{L})/giu;
+  for (const m of clean.matchAll(np)) {
+    const head = m[2]!;
+    if (/^\p{Lu}/u.test(head) || STOP.has(plain(head))) continue;
+    const adj = m[3] && !STOP.has(plain(m[3])) && ADJ.test(plain(m[3])) ? m[3] : "";
+    const term = adj ? `${head} ${adj}` : head;
+    const key = plain(term);
+    const v = nouns.get(key) ?? { term, withArt: 0, arts: new Map<string, number>() };
+    const cls = ART_CLASS[plain(m[1]!)] ?? "";
+    v.withArt++;
+    v.arts.set(cls, (v.arts.get(cls) ?? 0) + 1);
+    nouns.set(key, v);
   }
-  const minWord = facts(text).length >= 6 ? 2 : 1;
-  const wordList: Concept[] = [...counts.entries()]
-    .filter(([key, v]) => v.count >= minWord && !nameList.some((n) => wordRe(key).test(n.key)))
-    .map(([key, v]) => ({ term: v.term, key, kind: "word", count: v.count }));
-  const score = (c: Concept) => (c.kind === "name" ? c.count * 3 + c.key.split(" ").length : c.count * 2 + (c.key.length > 8 ? 1 : 0));
+  // Un sustantivo suelto («fase») se descarta si hay una frase nominal más precisa («fase luminosa»).
+  const wordList: Concept[] = [...nouns.entries()]
+    .filter(([key]) => !nameList.some((n) => wordRe(key).test(n.key)))
+    .map(([key, v]) => ({
+      term: v.term,
+      key,
+      kind: "word" as const,
+      count: countIn(p, key) + v.withArt,
+      art: [...v.arts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "",
+    }))
+    .filter((c, _i, all) => !(c.key.split(" ").length === 1 && all.some((o) => o !== c && o.key.startsWith(`${c.key} `))));
+  const score = (c: Concept) => (c.kind === "name" ? c.count * 3 + c.key.split(" ").length : c.count * 2 + (c.key.includes(" ") ? 2 : 0) + (c.key.length > 8 ? 1 : 0));
   return [...nameList, ...wordList]
     .sort((a, b) => score(b) - score(a) || p.indexOf(a.key) - p.indexOf(b.key))
     .slice(0, max);
@@ -119,7 +145,8 @@ export const yearsIn = (s: string) => [...s.matchAll(/\b(1\d{3}|20\d{2})\b/g)].m
 const stripLeadDate = (s: string) =>
   cap(s.replace(/^(?:(?:El|En)\s+)?(?:\d{1,2}\s+de\s+[a-z]+\s+de\s+)?(?:en\s+)?(?:el\s+año\s+)?\b(1\d{3}|20\d{2})\b,?\s*/i, "").trim());
 
-export type Definition = { term: string; verb: string; rest: string; fact: string };
+/** `term` sin artículo (etiqueta), `full` tal como aparece («las naves») y `proper` si es un nombre propio. */
+export type Definition = { term: string; full: string; proper: boolean; verb: string; rest: string; fact: string };
 const DEF_RE = /^(.{3,70}?)\s+(es|son|fue|fueron|era|eran|significa|consiste en|se define como|se llama|se denomina|se conoce como)\s+(.{8,})$/i;
 
 /** Frases con forma de definición: «La fotosíntesis es…», «Atahualpa fue…», «Término: explicación». */
@@ -129,31 +156,32 @@ export function definitions(list: string[]): Definition[] {
     const s = noDot(fact);
     const colon = s.indexOf(":");
     if (colon > 2 && colon < 45 && !/\d/.test(s.slice(0, colon))) {
-      out.push({ term: cap(s.slice(0, colon).trim()), verb: "", rest: cap(s.slice(colon + 1).trim()), fact });
+      const t = s.slice(0, colon).trim();
+      out.push({ term: cap(t), full: t, proper: false, verb: "", rest: cap(s.slice(colon + 1).trim()), fact });
       continue;
     }
     const m = s.match(DEF_RE);
     if (!m) continue;
     let term = m[1]!.trim();
     if (/[,;\d]|^(esto|esta|este|eso|ello|lo|que|hay|se|le|les|también)\b/i.test(term) || term.split(/\s+/).length > 7) continue;
+    const full = term;
     term = term.replace(/^(el|la|los|las|un|una)\s+/i, "");
-    out.push({ term: cap(term), verb: m[2]!.toLowerCase(), rest: m[3]!.trim(), fact });
+    const proper = full === term && term.split(/\s+/).every((w) => /^\p{Lu}/u.test(w) || LEAD.has(plain(w)));
+    out.push({ term: cap(term), full: proper ? full : lowerFirst(full), proper, verb: m[2]!.toLowerCase(), rest: m[3]!.trim(), fact });
   }
   return out;
 }
 
-const isProper = (s: string) => /^[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+(\s+(de|del|la|y)?\s*[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+)*$/.test(s);
-
-/** Pregunta natural para una definición. */
+/** Pregunta natural para una definición: «¿Quién fue Cristóbal Colón?», «¿Qué eran las naves?». */
 function defQuestion(d: Definition) {
-  const t = isProper(d.term) ? d.term : `«${d.term}»`;
+  const t = d.proper ? d.full : d.full || `«${d.term}»`;
   switch (d.verb) {
     case "fue":
     case "era":
-      return isProper(d.term) ? `¿Quién fue ${t}?` : `¿Qué fue ${t}?`;
+      return d.proper ? `¿Quién ${d.verb} ${t}?` : `¿Qué ${d.verb} ${t}?`;
     case "fueron":
     case "eran":
-      return isProper(d.term) ? `¿Quiénes fueron ${t}?` : `¿Qué fueron ${t}?`;
+      return d.proper ? `¿Quiénes ${d.verb} ${t}?` : `¿Qué ${d.verb} ${t}?`;
     case "son":
       return `¿Qué son ${t}?`;
     case "significa":
@@ -165,7 +193,9 @@ function defQuestion(d: Definition) {
     case "se llama":
     case "se denomina":
     case "se conoce como":
-      return `¿Cómo se llama ${lowerFirst(d.term)}?`;
+      return `¿Cómo se llama ${t}?`;
+    case "":
+      return `¿Qué es «${d.term}»?`;
     default:
       return `¿Qué es ${t}?`;
   }
@@ -255,17 +285,17 @@ const CAUSE_RE = /^(.{12,}?),?\s+(porque|ya que|debido a que|debido a|gracias a|
 const EFFECT_RE = /^(.{6,90}?)\s+(provocó|provocaron|causó|causaron|originó|originaron|permitió|permitieron|generó|generaron|produjo|produjeron|impulsó|impulsaron|ocasionó|llevó a)\s+(.{8,})$/i;
 type Causal = { question: string; answer: string; fact: string };
 
-function causals(list: string[]): Causal[] {
+function causals(list: string[], cs: Concept[] = []): Causal[] {
   const out: Causal[] = [];
   for (const fact of list) {
     const s = noDot(fact);
     const c = s.match(CAUSE_RE);
     if (c) {
-      out.push({ question: `¿Por qué ${lowerFirst(noDot(c[1]!))}?`, answer: dot(cap(`${c[2]!.toLowerCase()} ${c[3]!}`)), fact });
+      out.push({ question: `¿Por qué ${lowerFirst(noDot(c[1]!), cs)}?`, answer: dot(cap(`${c[2]!.toLowerCase()} ${c[3]!}`)), fact });
       continue;
     }
     const e = s.match(EFFECT_RE);
-    if (e && !/^(esto|eso|ello|lo)\b/i.test(e[1]!)) out.push({ question: `¿Qué ${e[2]!.toLowerCase()} ${lowerFirst(e[1]!)}?`, answer: dot(cap(e[3]!)), fact });
+    if (e && !/^(esto|eso|ello|lo)\b/i.test(e[1]!)) out.push({ question: `¿Qué ${e[2]!.toLowerCase()} ${lowerFirst(e[1]!, cs)}?`, answer: dot(cap(e[3]!)), fact });
   }
   return out;
 }
@@ -292,17 +322,24 @@ export function materialSummary(name: string, text: string) {
   const map = materialMindMap(name, text);
   const concept = [
     ...defs.slice(0, 4).map((d) => `- **${d.term}:** ${dot(clip(d.verb ? `${d.verb} ${d.rest}` : d.rest, 170))}`),
-    ...cs
-      .filter((c) => !defs.some((d) => plain(d.term) === c.key))
-      .map((c) => ({ c, f: fs.find((f) => hasTerm(f, c.key)) }))
-      .filter((x) => x.f)
-      .map((x) => `- **${cap(x.c.term)}:** ${clip(x.f!, 170)}`),
+    ...(() => {
+      const seen = new Set(defs.slice(0, 4).map((d) => d.fact));
+      return cs
+        .filter((c) => !defs.some((d) => plain(d.term) === c.key))
+        .map((c) => {
+          const f = fs.find((x) => hasTerm(x, c.key) && !seen.has(x));
+          if (f) seen.add(f);
+          return { c, f };
+        })
+        .filter((x) => x.f)
+        .map((x) => `- **${cap(x.c.term)}:** ${clip(x.f!, 170)}`);
+    })(),
   ].slice(0, 6);
   const years = [...new Set(fs.flatMap(yearsIn))].sort();
   const example = fs.find((f) => /por ejemplo|como cuando|se observa|se usa|un caso/i.test(f));
   const a = cap(cs[0]?.term ?? title);
   const b = cap(cs[1]?.term ?? cs[0]?.term ?? title);
-  const causal = causals(fs)[0];
+  const causal = causals(fs, cs)[0];
   return [
     "## Idea central",
     keyFacts(text, 2)
@@ -325,7 +362,7 @@ export function materialSummary(name: string, text: string) {
       ? `${causal.question} Justifica tu respuesta con un dato de tus fuentes.`
       : years.length >= 2
         ? `¿Qué cambió entre **${years[0]}** y **${years[years.length - 1]}** según tus fuentes? Relaciónalo con **${a}**.`
-        : `¿Cómo se relacionan **${a}** y **${b}** en ${title}? Justifica con un dato de tus fuentes.`,
+        : `¿Cómo se relacionan **${a}** y **${b}** en ${meaningfulName(name) ? title : "este tema"}? Justifica con un dato de tus fuentes.`,
   ].join("\n");
 }
 
@@ -367,14 +404,14 @@ function shuffle<T>(list: T[], rand: () => number) {
 /** Versiones falsas de una frase: cambia un nombre, término o año por otro del mismo material. */
 function alterations(fact: string, cs: Concept[], years: string[]) {
   const out: string[] = [];
-  const inFact = cs.filter((c) => hasTerm(fact, c.key));
+  for (const y of yearsIn(fact)) for (const o of years.filter((x) => x !== y)) out.push(fact.replace(y, o));
+  // Un término que forma parte de otro más largo («Colón» en «Cristóbal Colón») no se cambia por separado.
+  const inFact = cs.filter((c) => hasTerm(fact, c.key) && !cs.some((o) => o !== c && o.key.length > c.key.length && wordRe(c.key).test(o.key) && hasTerm(fact, o.key)));
   for (const c of inFact)
-    for (const o of cs.filter((x) => x.kind === c.kind && x.key !== c.key && !hasTerm(fact, x.key))) {
+    for (const o of cs.filter((x) => x.kind === c.kind && (c.kind === "name" || x.art === c.art) && x.key !== c.key && !hasTerm(fact, x.key) && !wordRe(x.key).test(c.key) && !wordRe(c.key).test(x.key))) {
       const alt = replaceTerm(fact, c.key, c.kind === "name" ? o.term : o.term.toLowerCase());
       if (alt && alt !== fact) out.push(alt);
     }
-  for (const y of yearsIn(fact))
-    for (const o of years.filter((x) => x !== y)) out.push(fact.replace(y, o));
   return [...new Set(out)];
 }
 
@@ -384,7 +421,7 @@ const blankOut = (fact: string, key: string) => replaceTerm(fact, key, "_____");
 export function materialCards(name: string, text: string): AiFlashcard[] {
   const fs = facts(text);
   if (!fs.length) return [];
-  const title = materialTitle(name, text);
+  const about = meaningfulName(name) ? name.trim() : "este tema";
   const cs = concepts(text, 10);
   const defs = definitions(fs);
   const years = [...new Set(fs.flatMap(yearsIn))];
@@ -427,7 +464,7 @@ export function materialCards(name: string, text: string): AiFlashcard[] {
       },
     ]);
   }
-  groups.push(causals(fs).slice(0, 3).map((c) => ({ type: "causa", question: c.question, answer: c.answer, hint: "Busca la causa en tus fuentes." })));
+  groups.push(causals(fs, cs).slice(0, 3).map((c) => ({ type: "causa", question: c.question, answer: c.answer, hint: "Busca la causa en tus fuentes." })));
   const blanks: AiFlashcard[] = [];
   for (const f of fs) {
     if (blanks.length >= 4) break;
@@ -470,7 +507,7 @@ export function materialCards(name: string, text: string): AiFlashcard[] {
   groups.push(
     withFact.slice(0, 2).map(({ c, f }, i) => ({
       type: "aplicacion",
-      question: `Explica con tus palabras por qué «${cap(c.term)}» es importante en ${title} y da un ejemplo.`,
+      question: `Explica con tus palabras por qué «${cap(c.term)}» es importante en ${about} y da un ejemplo.`,
       answer: `Idea clave de tus fuentes: ${clip(f, 220)}`,
       hint: withFact[i + 2] ? `Relaciónalo con «${cap(withFact[i + 2]!.c.term)}».` : "Usa un dato concreto de tus apuntes.",
     })),
@@ -523,7 +560,8 @@ export function materialQuiz(name: string, text: string, count = 5, seed = 7): Q
         const answer = clip(cap(d.rest), 100);
         const pool = [...defs.filter((x) => x !== d).map((x) => clip(cap(x.rest), 100)), ...fs.filter((f) => f !== d.fact && !hasTerm(f, plain(d.term))).map((f) => clip(f, 100))];
         const o = options(answer, pool, rand);
-        return o && { question: `Según tus fuentes, ${defQuestion(d).replace(/^¿/, "¿").replace(/^¿(\p{Lu})/u, (_m, l: string) => `¿${l.toLowerCase()}`)}`.replace(/^Según tus fuentes, ¿/, "Según tus fuentes, ¿"), options: o, answer };
+        const dq = defQuestion(d);
+        return o && { question: `Según tus fuentes, ¿${dq.slice(1, 2).toLowerCase()}${dq.slice(2)}`, options: o, answer };
       },
     })),
   );
@@ -578,7 +616,7 @@ export function materialQuiz(name: string, text: string, count = 5, seed = 7): Q
       },
     })),
   );
-  const cz = causals(fs);
+  const cz = causals(fs, cs);
   kinds.push(
     cz.map((c) => ({
       fact: c.fact,

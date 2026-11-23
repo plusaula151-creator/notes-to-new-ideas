@@ -58,7 +58,7 @@ export function StudyChat({ notebook, addNotes, userName = "" }: { notebook: Not
   /** Motor interno de Milo: responde siempre, con o sin internet y sin depender de créditos de IA. */
   async function answerWithMilo(text: string, base: ChatMsg[]) {
     const material = studyMaterial(notebook);
-    let r = miloReply(text, material, notebook.name, first);
+    let r = miloReply(text, material, notebook.name, first, pet.name);
     if (r.needsWeb && isOnline()) {
       setThinking(true);
       const hits = await webSearchMany(text, 3);
@@ -82,7 +82,8 @@ export function StudyChat({ notebook, addNotes, userName = "" }: { notebook: Not
         body: JSON.stringify({
           question: text,
           notebook: notebook.name,
-          notes: notebook.notes,
+          notes: studyMaterial(notebook),
+          tutor: pet.name,
           history: messages.slice(-10).map((m) => ({ role: m.role, text: m.text })),
         }),
       });
@@ -105,7 +106,7 @@ export function StudyChat({ notebook, addNotes, userName = "" }: { notebook: Not
       }
       // Respuesta vacía = la IA externa falló a mitad (p. ej. sin créditos): responde Milo.
       if (!reply.trim()) { pauseAi(5 * 60_000); throw new Error("respuesta vacía"); }
-      push([...withUser, { id, role: "assistant", text: reply, chips: miloReply(text, "", notebook.name).chips }]);
+      push([...withUser, { id, role: "assistant", text: reply, chips: miloReply(text, "", notebook.name, first, pet.name).chips }]);
     } catch {
       await answerWithMilo(text, withUser);
     }

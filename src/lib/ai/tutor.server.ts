@@ -17,7 +17,7 @@ const SYSTEM_PROMPT = `Eres "Milo", el Tutor Académico Personalizado de AulaPlu
 - NUNCA das respuestas vagas, súper cortas o genéricas. Cada respuesta enseña de verdad.
 
 ## Contexto principal (regla más importante)
-- Recibes los APUNTES DEL CUADERNO activo del estudiante. Basa tu respuesta PRIMERAMENTE en ese contenido: cita ideas de sus apuntes, conecta con lo que ya escribió y completa lo que falte.
+- Recibes las FUENTES Y APUNTES DEL CUADERNO activo del estudiante. Basa tu respuesta PRIMERAMENTE en ese contenido: cita ideas de sus apuntes, conecta con lo que ya escribió y completa lo que falte.
 - Si los apuntes no cubren la pregunta, responde con tu conocimiento general y dilo con naturalidad ("En tus apuntes no aparece todavía, pero...").
 - Si los apuntes contienen un error, corrígelo con tacto.
 
@@ -40,6 +40,8 @@ export type TutorRequestBody = {
   question: string;
   notebook: string;
   notes: string;
+  /** Nombre de la mascota del cuaderno: el tutor se presenta con ese nombre. */
+  tutor?: string;
   history?: { role: "user" | "assistant"; text: string }[];
 };
 
@@ -53,6 +55,7 @@ export function handleTutorRequest(request: Request, body: TutorRequestBody) {
   }
 
   const notes = cleanImportedText(body.notes).slice(0, 12000);
+  const tutorName = (typeof body.tutor === "string" ? body.tutor.replace(/["\n]/g, "").trim().slice(0, 40) : "") || "Nubi";
   const contextMessage = notes
     ? `Cuaderno activo: "${body.notebook}".\n\nAPUNTES DEL CUADERNO (contexto principal para tu respuesta):\n"""\n${notes}\n"""`
     : `Cuaderno activo: "${body.notebook}". El estudiante aún no tiene apuntes en este cuaderno.`;
@@ -74,7 +77,7 @@ export function handleTutorRequest(request: Request, body: TutorRequestBody) {
 
   const result = streamText({
     model: provider.responses(MODEL),
-    instructions: `${SYSTEM_PROMPT}\n\n${contextMessage}`,
+    instructions: `${SYSTEM_PROMPT.replace('"Milo"', `"${tutorName}"`)}\n\n${contextMessage}`,
     messages,
     abortSignal: request.signal,
     providerOptions: {

@@ -94,6 +94,7 @@ import {
   type SessionFeeling,
   nextReviewDays,
   streakPets,
+  notebookPet,
   type StreakPetId,
 } from "@/lib/aulaplus";
 import { toast } from "sonner";
@@ -104,6 +105,42 @@ import { StreakPetAvatar, Wardrobe } from "./streak-pet";
 function CompanionAvatar({ companion, size = 72, animated = false }: { companion?: string | undefined; size?: number; animated?: boolean }) {
   const pet = streakPets.some((p) => p.id === companion) ? (companion as StreakPetId) : "cloud";
   return <StreakPetAvatar custom={{ pet, skin: "normal", accessories: [] }} size={size} animated={animated} />;
+}
+
+/** Selector de mascota para un cuaderno (las bloqueadas se ganan con puntos). */
+function CompanionPicker({ value, onChange, totalPoints }: { value: string | undefined; onChange: (pet: StreakPetId) => void; totalPoints: number }) {
+  const current = streakPets.some((p) => p.id === value) ? value : "cloud";
+  return (
+    <div className="wardrobe-pets">
+      {streakPets.map((p) => {
+        const locked = p.cost > 0 && totalPoints < p.cost;
+        const selected = current === p.id;
+        return (
+          <button
+            type="button"
+            key={p.id}
+            className={`wardrobe-item ${selected ? "equipped" : ""}`}
+            disabled={locked}
+            aria-label={p.name}
+            aria-pressed={selected}
+            onClick={() => onChange(p.id)}
+          >
+            <StreakPetAvatar custom={{ pet: p.id, skin: "normal", accessories: [] }} size={52} animated={false} />
+            <small>{p.name}</small>
+            {selected ? (
+              <span className="wardrobe-tag on"><Check size={11} /> Elegida</span>
+            ) : p.cost === 0 ? (
+              <span className="wardrobe-tag">Gratis</span>
+            ) : locked ? (
+              <span className="wardrobe-tag lock">{p.cost} pts</span>
+            ) : (
+              <span className="wardrobe-tag on">¡Desbloqueada!</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 const icons = [Calculator, Leaf, MessageCircle, Landmark];
@@ -496,6 +533,7 @@ export function AulaPlus() {
                 back={() => setSelected(null)}
                 wallet={wallet}
                 onWalletChange={setWallet}
+                totalPoints={workspace.notebooks.reduce((a, nb) => a + nb.points, 0)}
               />
             ) : nav === "library" ? (
               <LibraryView
@@ -735,7 +773,7 @@ export function AulaPlus() {
                     <div className="tip">
                       <h3>
                         <Lightbulb size={16} />
-                        Un consejo de Milo
+                        Un consejo de {notebookPet(wallet.custom.pet).name}
                       </h3>
                       <p>
                         Estudiar un poquito cada día es mejor que hacerlo todo de una vez. ¡Tú
@@ -791,36 +829,11 @@ export function AulaPlus() {
             />
           </label>
           <label>Tu compañero de aventura</label>
-          <div className="wardrobe-pets">
-            {streakPets.map((p) => {
-              const totalPoints = workspace.notebooks.reduce((a, nb) => a + nb.points, 0);
-              const locked = p.cost > 0 && totalPoints < p.cost;
-              const selected = companion === p.id;
-              return (
-                <button
-                  type="button"
-                  key={p.id}
-                  className={`wardrobe-item ${selected ? "equipped" : ""}`}
-                  disabled={locked}
-                  aria-label={p.name}
-                  aria-pressed={selected}
-                  onClick={() => setCompanion(p.id)}
-                >
-                  <StreakPetAvatar custom={{ pet: p.id, skin: "normal", accessories: [] }} size={52} animated={false} />
-                  <small>{p.name}</small>
-                  {selected ? (
-                    <span className="wardrobe-tag on"><Check size={11} /> Elegida</span>
-                  ) : p.cost === 0 ? (
-                    <span className="wardrobe-tag">Gratis</span>
-                  ) : locked ? (
-                    <span className="wardrobe-tag lock">{p.cost} pts</span>
-                  ) : (
-                    <span className="wardrobe-tag on">¡Desbloqueada!</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <CompanionPicker
+            value={companion}
+            onChange={setCompanion}
+            totalPoints={workspace.notebooks.reduce((a, nb) => a + nb.points, 0)}
+          />
           <label>Elige un color</label>
           <div className="color-options">
             {tones.map((t) => (
@@ -1048,6 +1061,7 @@ function NotebookView({
   userName = "",
   wallet,
   onWalletChange,
+  totalPoints = 0,
 }: {
   notebook: Notebook;
   update: (n: Notebook) => void;
@@ -1055,7 +1069,9 @@ function NotebookView({
   userName?: string;
   wallet: Wallet;
   onWalletChange: (w: Wallet) => void;
+  totalPoints?: number;
 }) {
+  const [petOpen, setPetOpen] = useState(false);
   const [tab, setTab] = useState(n.libraryId ? "summary" : "chat");
   const [note, setNote] = useState(n.notes);
   const [task, setTask] = useState("");
@@ -1232,7 +1248,11 @@ function NotebookView({
                     : "Nuevo compañero"}
               </span>
               <h2 className="mt-3">{n.name}</h2>
-              <p className="text-xs mt-2">Tu compañero de {n.name}</p>
+              <p className="text-xs mt-2">{notebookPet(n.companion).name} · tu compañero de {n.name}</p>
+              <Button size="sm" variant="outline" className="mt-2" onClick={() => setPetOpen(true)}>
+                <PawPrint />
+                Cambiar mascota
+              </Button>
               <Progress points={n.points} name={n.name} />
               <span className={`pill ${n.tone}`}>
                 <Star size={12} />
@@ -1261,6 +1281,17 @@ function NotebookView({
           </div>
         </aside>
       </div>
+      <Modal open={petOpen} onOpenChange={setPetOpen} title="Mascota del cuaderno" description={`Elige quién te acompaña en ${n.name}.`}>
+        <CompanionPicker
+          value={n.companion}
+          totalPoints={totalPoints}
+          onChange={(pet) => {
+            update({ ...n, companion: pet });
+            setPetOpen(false);
+            toast.success(`${notebookPet(pet).name} ahora te acompaña en ${n.name}`);
+          }}
+        />
+      </Modal>
     </>
   );
 }

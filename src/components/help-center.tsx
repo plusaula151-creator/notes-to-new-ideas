@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 const faqs = [
   { q: "¿Cómo desbloqueo mascotas?", a: "Nubi, Círculo, Cuadrado y Triángulo están contigo desde el nivel 1. Estrella, Hexágono, Rombo y Corazón se desbloquean acumulando puntos de aprendizaje (50, 60, 70 y 80). Se ganan estudiando, sin dinero real.", who: "Estudiantes" },
   { q: "¿Cómo creo un cuaderno?", a: "En Mis cuadernos pulsa “+ Crear Nuevo Cuaderno”, elige nombre y color.", who: "Estudiantes" },
-  { q: "¿Puedo subir archivos al tutor?", a: "Sí. En el chat pulsa “Archivo” y sube PDF, Word, Excel, PowerPoint o texto. Milo los lee y los guarda en tus apuntes.", who: "Estudiantes" },
+  { q: "¿Puedo subir archivos al tutor?", a: "Sí. En el chat pulsa “Archivo” y sube PDF, Word, Excel, PowerPoint o texto. Tu mascota de estudio los lee y los guarda en tus apuntes.", who: "Estudiantes" },
   { q: "¿Qué es Estudio+?", a: "Una pestaña del cuaderno que crea mapas mentales, cuestionarios, tablas y resúmenes en audio a partir de tus apuntes.", who: "Estudiantes" },
   { q: "¿Cómo creo una clase?", a: "En Modo Profesor usa “Crear Nueva Clase” arriba y luego “Gestionar estudiantes” para añadir alumnos.", who: "Profesores" },
   { q: "¿Cómo armo grupos?", a: "Ve a Grupos de trabajo, elige el tamaño (2 a 6+) y pulsa mezclar.", who: "Profesores" },
@@ -15,7 +15,7 @@ const faqs = [
   { q: "¿Cómo cambio el fondo?", a: "Usa el botón de tema en la barra superior: claro, oscuro, azul escolar o una imagen propia.", who: "Todos" },
 ];
 const guides = [
-  { title: "Primeros pasos", steps: ["Crea tu primer cuaderno.", "Escribe o sube tus apuntes.", "Pregúntale a Milo tus dudas.", "Practica con flashcards y cuestionarios."] },
+  { title: "Primeros pasos", steps: ["Crea tu primer cuaderno.", "Escribe o sube tus apuntes.", "Pregúntale tus dudas a la mascota de tu cuaderno.", "Practica con flashcards y cuestionarios."] },
   { title: "Para profesores", steps: ["Crea tu clase.", "Añade a tus estudiantes.", "Arma grupos y usa el temporizador.", "Publica anuncios en el tablón."] },
   { title: "Estudiar mejor", steps: ["Usa Pomodoro: 25 min + 5 de descanso.", "Explica el tema con tus palabras.", "Repasa en días distintos.", "Escucha el resumen en audio antes de dormir."] },
 ];
@@ -23,7 +23,7 @@ const guides = [
 function answer(q: string) {
   const words = q.toLowerCase().split(/\W+/).filter((w) => w.length > 3);
   const best = faqs.map((f) => ({ f, s: words.filter((w) => (f.q + f.a).toLowerCase().includes(w)).length })).sort((a, b) => b.s - a.s)[0];
-  return best && best.s > 0 ? `${best.f.q} — ${best.f.a}` : "No encontré una respuesta exacta. Prueba con otras palabras o pregúntale a Milo dentro de un cuaderno.";
+  return best && best.s > 0 ? `${best.f.q} — ${best.f.a}` : "No encontré una respuesta exacta. Prueba con otras palabras o pregúntale a la mascota de tu cuaderno.";
 }
 
 export function HelpCenter() {
