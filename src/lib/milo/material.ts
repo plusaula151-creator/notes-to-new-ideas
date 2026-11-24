@@ -104,7 +104,10 @@ export function concepts(text: string, max = 8): Concept[] {
       if (new RegExp(`(^|[^\\p{L}])${escapeRe(term.toLowerCase())}(?![\\p{L}])`, "u").test(clean)) continue;
       if (!new RegExp(`[\\p{L},;]\\s+${escapeRe(term)}(?![\\p{L}])`, "u").test(clean)) continue;
     }
-    if (!names.has(key)) names.set(key, { term, key, kind: "name", count: countIn(p, key) });
+    if (!names.has(key)) {
+      const before = clean.match(new RegExp(`(?<!\\p{L})(\\p{L}+)\\s+${escapeRe(term)}(?!\\p{L})`, "u"))?.[1] ?? "";
+      names.set(key, { term, key, kind: "name", count: countIn(p, key), art: ART_CLASS[plain(before)] ?? "" });
+    }
   }
   // Quita nombres de una palabra que ya forman parte de otro más largo («Colón» dentro de «Cristóbal Colón»), salvo que aparezcan solos a menudo.
   const nameList = [...names.values()].filter(
@@ -402,13 +405,13 @@ function shuffle<T>(list: T[], rand: () => number) {
 }
 
 /** Versiones falsas de una frase: cambia un nombre, término o año por otro del mismo material. */
-function alterations(fact: string, cs: Concept[], years: string[]) {
+function alterations(fact: string, cs: Concept[], years: string[], strict = true) {
   const out: string[] = [];
   for (const y of yearsIn(fact)) for (const o of years.filter((x) => x !== y)) out.push(fact.replace(y, o));
   // Un término que forma parte de otro más largo («Colón» en «Cristóbal Colón») no se cambia por separado.
   const inFact = cs.filter((c) => hasTerm(fact, c.key) && !cs.some((o) => o !== c && o.key.length > c.key.length && wordRe(c.key).test(o.key) && hasTerm(fact, o.key)));
   for (const c of inFact)
-    for (const o of cs.filter((x) => x.kind === c.kind && (c.kind === "name" || x.art === c.art) && x.key !== c.key && !hasTerm(fact, x.key) && !wordRe(x.key).test(c.key) && !wordRe(c.key).test(x.key))) {
+    for (const o of cs.filter((x) => x.kind === c.kind && (strict ? (x.art ?? "") === (c.art ?? "") : !c.art) && x.key !== c.key && !hasTerm(fact, x.key) && !wordRe(x.key).test(c.key) && !wordRe(c.key).test(x.key))) {
       const alt = replaceTerm(fact, c.key, c.kind === "name" ? o.term : o.term.toLowerCase());
       if (alt && alt !== fact) out.push(alt);
     }
@@ -529,10 +532,23 @@ export function materialCards(name: string, text: string): AiFlashcard[] {
 
 export type QuizItem = { question: string; options: string[]; answer: string };
 
-function options(answer: string, pool: string[], rand: () => number): string[] | null {
+/** Parte explicativa de una frase («fue un navegante…» → «Un navegante…»), para opciones con la misma forma. */
+function predicate(fact: string) {
+  const s = noDot(fact);
+  const d = s.match(DEF_RE);
+  if (d) return cap(d[3]!);
+  const e = s.match(EFFECT_RE);
+  if (e) return cap(e[3]!);
+  const c = s.match(CAUSE_RE);
+  if (c) return cap(`${c[2]!.toLowerCase()} ${c[3]!}`);
+  return stripLeadDate(s);
+}
+
+/** 3 distractores distintos: primero los del mismo tipo que la respuesta (`primary`), luego el resto. */
+function options(answer: string, primary: string[], rand: () => number, secondary: string[] = []): string[] | null {
   const seen = new Set([plain(answer)]);
   const others: string[] = [];
-  for (const p of shuffle(pool, rand)) {
+  for (const p of [...shuffle(primary, rand), ...shuffle(secondary, rand)]) {
     const k = plain(p);
     if (!p.trim() || seen.has(k)) continue;
     seen.add(k);
@@ -552,14 +568,16 @@ export function materialQuiz(name: string, text: string, count = 5, seed = 7): Q
   const years = [...new Set(fs.flatMap(yearsIn))];
   type Gen = { fact: string; make: () => QuizItem | null };
   const kinds: Gen[][] = [];
+  const cz = causals(fs, cs);
 
   kinds.push(
     defs.map((d) => ({
       fact: d.fact,
       make: () => {
-        const answer = clip(cap(d.rest), 100);
-        const pool = [...defs.filter((x) => x !== d).map((x) => clip(cap(x.rest), 100)), ...fs.filter((f) => f !== d.fact && !hasTerm(f, plain(d.term))).map((f) => clip(f, 100))];
-        const o = options(answer, pool, rand);
+        // Solo distractores con la misma forma (otras definiciones o efectos), para que la respuesta no se delate.
+        const answer = clip(cap(noDot(d.rest)), 100);
+        const pool = [...defs.filter((x) => x !== d).map((x) => clip(cap(noDot(x.rest)), 100)), ...cz.filter((c) => !/^(porque|ya que|debido|gracias|puesto|a causa)/i.test(c.answer)).map((c) => clip(noDot(c.answer), 100))];
+        const o = options(answer, pool, rand, fs.filter((f) => f !== d.fact).map((f) => clip(predicate(f), 100)));
         const dq = defQuestion(d);
         return o && { question: `Según tus fuentes, ¿${dq.slice(1, 2).toLowerCase()}${dq.slice(2)}`, options: o, answer };
       },
@@ -569,8 +587,7 @@ export function materialQuiz(name: string, text: string, count = 5, seed = 7): Q
     defs.map((d) => ({
       fact: d.fact,
       make: () => {
-        const pool = [...defs.filter((x) => x !== d).map((x) => x.term), ...cs.filter((c) => c.key !== plain(d.term)).map((c) => cap(c.term))];
-        const o = options(d.term, pool, rand);
+        const o = options(d.term, defs.filter((x) => x !== d).map((x) => x.term), rand, cs.filter((c) => c.key !== plain(d.term)).map((c) => cap(c.term)));
         return o && { question: `¿Qué término corresponde a esta descripción? «${dot(clip(cap(d.rest), 150))}»`, options: o, answer: d.term };
       },
     })),
@@ -598,9 +615,10 @@ export function materialQuiz(name: string, text: string, count = 5, seed = 7): Q
           fact: f,
           make: () => {
             const q = blankOut(f, c.key);
-            const same = cs.filter((x) => x.key !== c.key && x.kind === c.kind).map((x) => cap(x.term));
-            const o = q && options(cap(c.term), [...same, ...cs.filter((x) => x.key !== c.key).map((x) => cap(x.term))], rand);
-            return q && o ? { question: `¿Qué completa correctamente la idea? «${clip(q, 200)}»`, options: o, answer: cap(c.term) } : null;
+            const same = cs.filter((x) => x.key !== c.key && x.kind === c.kind && (x.art ?? "") === (c.art ?? "")).map((x) => x.term);
+            const near = cs.filter((x) => x.key !== c.key && x.kind === c.kind).map((x) => x.term);
+            const o = q && options(c.term, same, rand, near);
+            return q && o ? { question: `¿Qué completa correctamente la idea? «${clip(q, 200)}»`, options: o, answer: c.term } : null;
           },
         },
       ];
@@ -611,19 +629,22 @@ export function materialQuiz(name: string, text: string, count = 5, seed = 7): Q
       fact: f,
       make: () => {
         const answer = clip(f, 130);
-        const o = options(answer, alterations(f, cs, years).map((a) => clip(a, 130)), rand);
+        const o = options(answer, alterations(f, cs, years).map((a) => clip(a, 130)), rand, alterations(f, cs, years, false).map((a) => clip(a, 130)));
         return o && { question: "¿Cuál de estas afirmaciones es correcta según tus fuentes?", options: o, answer };
       },
     })),
   );
-  const cz = causals(fs, cs);
   kinds.push(
     cz.map((c) => ({
       fact: c.fact,
       make: () => {
-        const answer = clip(c.answer, 110);
-        const pool = [...cz.filter((x) => x !== c).map((x) => clip(x.answer, 110)), ...fs.filter((f) => f !== c.fact).map((f) => clip(f, 110))];
-        const o = options(answer, pool, rand);
+        const answer = clip(noDot(c.answer), 110);
+        const why = /^¿Por qué/.test(c.question);
+        const pool = why
+          ? cz.filter((x) => x !== c && /^¿Por qué/.test(x.question)).map((x) => clip(noDot(x.answer), 110))
+          : [...cz.filter((x) => x !== c && !/^¿Por qué/.test(x.question)).map((x) => clip(noDot(x.answer), 110)), ...defs.map((d) => clip(cap(noDot(d.rest)), 110))];
+        const rest = fs.filter((f) => f !== c.fact).map((f) => clip(predicate(f), 110));
+        const o = options(answer, pool, rand, why ? rest.map((r) => (/^porque/i.test(r) ? r : `Porque ${lowerFirst(r, cs)}`)) : rest);
         return o && { question: c.question, options: o, answer };
       },
     })),

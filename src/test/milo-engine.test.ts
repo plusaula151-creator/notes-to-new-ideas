@@ -210,15 +210,17 @@ describe("flashcards de historia sin preguntas ambiguas", () => {
 });
 
 describe("Autoevaluación de Historia del Perú", () => {
-  it("pregunta por etapas con su descripción, aunque ya exista un resumen generado", async () => {
+  it("pregunta por las etapas del tema en formatos variados, aunque ya exista un resumen generado", async () => {
     const { miloQuiz, miloSummary, toolsMaterial } = await import("@/lib/milo/engine");
     const generated = toolsMaterial("", [miloSummary("Historia del Perú", "")]);
     const quiz = miloQuiz("Historia del Perú", "", 5, generated);
     expect(quiz).toHaveLength(5);
     for (const q of quiz) {
-      expect(q.question).toMatch(/^¿Qué concepto corresponde a esta descripción\?/);
+      expect(q.question).not.toContain("_____");
+      expect(q.options).toHaveLength(4);
       expect(q.options).toContain(q.answer);
     }
+    expect(new Set(quiz.map((q) => q.question.slice(0, 14))).size).toBeGreaterThanOrEqual(3);
   });
 
   it("al completar frases de los apuntes, nunca corta una palabra por la mitad", async () => {

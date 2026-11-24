@@ -998,8 +998,8 @@ function topicQuiz(title: string, branches: MindBranch[], count: number, seed: n
   const truth: Gen[] = all.map(({ p, name }) => ({
     id: name,
     make: () => {
-      const answer = clip(`${name}: ${lowerFirst(p.detail)}`, 130);
-      const wrong = all.filter((x) => x.p !== p).map((x) => clip(`${name}: ${lowerFirst(x.p.detail)}`, 130));
+      const answer = clip(`${name}: ${p.detail}`, 130);
+      const wrong = all.filter((x) => x.p !== p).map((x) => clip(`${name}: ${x.p.detail}`, 130));
       const options = pickOptions(answer, wrong);
       return options && { question: `¿Cuál de estas afirmaciones sobre ${title} es correcta?`, options, answer };
     },
