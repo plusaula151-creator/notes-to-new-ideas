@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Lock, Coins, Check, Glasses, HardHat, Hand, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import cloudImg from "@/assets/pet-cloud.png";
 import {
   accessories,
   skins,
@@ -193,7 +194,8 @@ export function StreakPetAvatar({
   const lentes = worn.find((a) => a.category === "lentes");
   const gorro = worn.find((a) => a.category === "gorros");
   const manos = worn.find((a) => a.category === "manos");
-  const base = custom.pet === "cloud";
+  const base = custom.pet === "circle";
+  const cloud = custom.pet === "cloud";
   const skinned = custom.skin !== "normal";
   const paintId = `skin-${uid}`;
   const bodyFill = skinned ? `url(#${paintId})` : base ? baseCoral : (shapeColors[custom.pet] ?? "#ffd166");
@@ -208,22 +210,40 @@ export function StreakPetAvatar({
       role="img"
       aria-label="Tu mascota de racha"
     >
+      {cloud ? (
+        <svg viewBox="0 0 100 100" width={size} height={size} className="streak-base" aria-hidden>
+          <defs>
+            <SkinDefs id={paintId} skin={custom.skin} />
+            <mask id={`m-${uid}`} style={{ maskType: "alpha" }}>
+              <image href={cloudImg} x="0" y="0" width="100" height="100" />
+            </mask>
+          </defs>
+          <image href={cloudImg} x="0" y="0" width="100" height="100" />
+          {skinned && (
+            <rect x="-12" y="-6" width="124" height="118" fill={`url(#${paintId})`} mask={`url(#m-${uid})`} />
+          )}
+          {skinned && (
+            <image href={cloudImg} x="0" y="0" width="100" height="100" style={{ mixBlendMode: "luminosity", opacity: 0.5 }} />
+          )}
+        </svg>
+      ) : (
       <svg viewBox="-12 -6 124 118" width={size} height={size} className="streak-base streak-shape" aria-hidden>
-        <defs>
-          <SkinDefs id={paintId} skin={custom.skin} />
-        </defs>
-        <Limbs fill={limbFill} stroke={outline} round={base} />
-        <path
-          d={base ? shapePaths["circle"] : shapePaths[custom.pet]}
-          className="streak-fill"
-          style={{
-            fill: bodyFill,
-            stroke: skinStroke[custom.skin] ?? (base && !skinned ? "none" : "#2b2b3d"),
-            strokeWidth: skinStroke[custom.skin] ? 5 : 2.5,
-          }}
-        />
-        <g style={["galaxia", "lava"].includes(custom.skin) ? { filter: "invert(1)" } : undefined}><Face base={base} /></g>
-      </svg>
+          <defs>
+            <SkinDefs id={paintId} skin={custom.skin} />
+          </defs>
+          <Limbs fill={limbFill} stroke={outline} round={base} />
+          <path
+            d={base ? shapePaths["circle"] : shapePaths[custom.pet]}
+            className="streak-fill"
+            style={{
+              fill: bodyFill,
+              stroke: skinStroke[custom.skin] ?? (base && !skinned ? "none" : "#2b2b3d"),
+              strokeWidth: skinStroke[custom.skin] ? 5 : 2.5,
+            }}
+          />
+          <g style={["galaxia", "lava"].includes(custom.skin) ? { filter: "invert(1)" } : undefined}><Face base={base} /></g>
+        </svg>
+      )}
       {gorro && <span className="acc acc-gorro" style={{ fontSize: size * 0.34 }}>{gorro.emoji}</span>}
       {lentes && <span className="acc acc-lentes" style={{ fontSize: size * 0.3 }}>{lentes.emoji}</span>}
       {manos && <span className="acc acc-manos" style={{ fontSize: size * 0.28 }}>{manos.emoji}</span>}
