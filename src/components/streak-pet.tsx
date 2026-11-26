@@ -214,7 +214,7 @@ export function StreakPetAvatar({
         </defs>
         <Limbs fill={limbFill} stroke={outline} round={base} />
         <path
-          d={base ? shapePaths.circle : shapePaths[custom.pet]}
+          d={base ? shapePaths["circle"] : shapePaths[custom.pet]}
           className="streak-fill"
           style={{
             fill: bodyFill,
