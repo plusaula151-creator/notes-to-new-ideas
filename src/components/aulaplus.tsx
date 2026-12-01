@@ -604,14 +604,14 @@ export function AulaPlus() {
                   <span className="pill mint">{workspace.students.length} presentes</span>
                 </div>
                 <div className="students-grid">
-                  {workspace.students.map((s) => (
+                  {workspace.students.map((s, index) => (
                     <article className="student-tile" key={s.id}>
                       <Button
                         variant="ghost"
                         className="student-select"
                         onClick={() => setFeedback(s)}
                       >
-                        <NubiAvatar size={64} />
+                        <CompanionAvatar companion={streakPets[index % streakPets.length]?.id} size={64} />
                         <h3>{s.name}</h3>
                         <span className="pill mint">
                           <Star size={12} />
