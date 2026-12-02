@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Plus, School, Users, Trash2, Check, Pencil } from "lucide-react";
+import { Plus, School, Users, Trash2, Check, Pencil, FileUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { type Classroom, type Student } from "@/lib/aulaplus";
+import { type Classroom, type Student, toneOptions } from "@/lib/aulaplus";
+import { readStudyFile } from "@/lib/file-reader";
+import { extractStudentNames } from "@/lib/roster-import";
 
 export function ClassroomControls({ classes, active, teacher, select, create, rename, updateStudents }: {
   classes: Classroom[]; active: Classroom; teacher: boolean;
@@ -16,6 +18,21 @@ export function ClassroomControls({ classes, active, teacher, select, create, re
   const [studentName, setStudentName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [detected, setDetected] = useState<{ file: string; names: string[]; picked: boolean[]; note?: string | undefined } | null>(null);
+  async function importDoc(file: File) {
+    setImporting(true);
+    const r = await readStudyFile(file);
+    const names = extractStudentNames(r.text, active.workspace.students.map((s) => s.name));
+    setDetected({ file: r.name, names, picked: names.map(() => true), note: r.note ?? (names.length ? undefined : "No encontré nombres nuevos (nombre y apellido) en este documento.") });
+    setImporting(false);
+  }
+  function addDetected() {
+    if (!detected) return;
+    const chosen = detected.names.filter((_, i) => detected.picked[i]);
+    updateStudents((rows) => [...rows, ...chosen.map((n, i): Student => ({ id: crypto.randomUUID(), name: n, points: 0, tone: toneOptions[(rows.length + i) % toneOptions.length]! }))]);
+    setDetected(null);
+  }
   return <>
     <div className="classroom-bar">
       <div className="classroom-picker"><label htmlFor="class-picker"><School size={16} />Tus Aulas / Clases</label>
@@ -43,6 +60,24 @@ export function ClassroomControls({ classes, active, teacher, select, create, re
       <form className="roster-form" onSubmit={(e) => { e.preventDefault(); if (!studentName.trim()) return; const s: Student = { id: crypto.randomUUID(), name: studentName.trim(), points: 0, tone: "mint" }; updateStudents((rows) => [...rows, s]); setStudentName(""); }}>
         <label htmlFor="student-name">Nuevo estudiante</label><div className="roster-entry"><input id="student-name" className="field" placeholder="Nombre y apellido" value={studentName} onChange={(e) => setStudentName(e.target.value)} maxLength={70} required /><Button type="submit" aria-label="Agregar estudiante"><Plus /></Button></div>
       </form>
+      <div className="roster-form">
+        <span className="text-sm font-medium">Agregar lista por documento</span>
+        <label className="roster-entry cursor-pointer">
+          <input type="file" hidden accept=".xlsx,.xls,.csv,.docx,.pptx,.pdf" disabled={importing} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importDoc(f); }} />
+          <span className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm">{importing ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />}{importing ? "Leyendo documento…" : "Excel, Word, PowerPoint o PDF"}</span>
+        </label>
+        {detected && <div className="rounded-md border p-3 text-sm">
+          <p className="mb-2 font-medium">{detected.file}: {detected.names.length} estudiantes detectados</p>
+          {detected.note && <p className="text-muted-foreground">{detected.note}</p>}
+          <div className="max-h-48 overflow-y-auto">{detected.names.map((n, i) => <label key={n} className="flex items-center gap-2 py-0.5">
+            <input type="checkbox" checked={detected.picked[i]} onChange={() => setDetected({ ...detected, picked: detected.picked.map((p, j) => j === i ? !p : p) })} />{n}
+          </label>)}</div>
+          <div className="mt-2 flex gap-2">
+            {detected.names.length > 0 && <Button size="sm" onClick={addDetected} disabled={!detected.picked.some(Boolean)}><Plus />Agregar {detected.picked.filter(Boolean).length} a la clase</Button>}
+            <Button size="sm" variant="ghost" onClick={() => setDetected(null)}>Cancelar</Button>
+          </div>
+        </div>}
+      </div>
       <div className="roster-list">
         {active.workspace.students.length === 0 && <p className="text-muted-foreground">Aún no hay estudiantes.</p>}
         {active.workspace.students.map((s) => <div className="roster-row" key={s.id}>
