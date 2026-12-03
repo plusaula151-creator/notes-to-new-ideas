@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { CloudUpload, CloudDownload, LogOut, WifiOff, ShieldCheck } from "lucide-react";
+import { CloudUpload, CloudDownload, LogOut, WifiOff, ShieldCheck, FileDown, FileUp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
-import { backupInfo, downloadBackup, uploadBackup, type BackupPayload } from "@/lib/cloud-sync";
+import { backupInfo, downloadBackup, type BackupPayload } from "@/lib/cloud-sync";
 
 const GOOGLE_G = (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width={18} height={18} aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
@@ -14,25 +14,34 @@ const GOOGLE_G = (
 const fmt = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "nunca";
 
-/** Hook compartido: sesión de Google para la copia en la nube. */
-export function useCloudUser() {
-  const [user, setUser] = useState<User | null>(null);
+/** Hook compartido: sesión de Google para la copia en la nube. Lee la sesión guardada
+ * (sin red), así la cuenta correcta se abre también sin internet. */
+export function useCloudSession() {
+  const [state, setState] = useState<{ user: User | null; ready: boolean }>({ user: null, ready: false });
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setUser(session?.user ?? null));
-    void supabase.auth.getUser().then(({ data }) => setUser(data.user ?? null)).catch(() => {});
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) =>
+      setState((prev) => (prev.ready && prev.user?.id === session?.user?.id ? prev : { user: session?.user ?? null, ready: true })));
+    void supabase.auth.getSession()
+      .then(({ data }) => setState((prev) => (prev.ready ? prev : { user: data.session?.user ?? null, ready: true })))
+      .catch(() => setState((prev) => (prev.ready ? prev : { user: null, ready: true })));
     return () => sub.subscription.unsubscribe();
   }, []);
-  return user;
+  return state;
 }
+export const useCloudUser = () => useCloudSession().user;
 
 export function CloudSyncPanel({
   email,
-  getPayload,
+  onSync,
   applyPayload,
+  onExport,
+  onImport,
 }: {
   email?: string | undefined;
-  getPayload: () => Promise<BackupPayload>;
-  applyPayload: (p: BackupPayload) => Promise<void>;
+  onSync: () => Promise<string | null>;
+  applyPayload: (p: BackupPayload, updatedAt?: string) => Promise<void>;
+  onExport: () => void;
+  onImport: (file: File) => void;
 }) {
   const user = useCloudUser();
   const [busy, setBusy] = useState<"" | "up" | "down" | "login">("");
@@ -67,8 +76,8 @@ export function CloudSyncPanel({
     if (!online) { toast.error("Sin conexión: tus avances siguen guardados en este dispositivo."); return; }
     setBusy("up");
     try {
-      setLast(await uploadBackup(user.id, await getPayload()));
-      toast.success("¡Avances respaldados en la nube!");
+      const at = await onSync();
+      if (at) setLast(at);
     } catch {
       toast.error("No se pudo guardar en la nube. Tus avances siguen seguros en este dispositivo.");
     } finally { setBusy(""); }
@@ -82,7 +91,7 @@ export function CloudSyncPanel({
       const backup = await downloadBackup(user.id);
       if (!backup) { toast.info("Aún no tienes una copia en la nube. Pulsa «Guardar / Sincronizar» primero."); return; }
       if (!window.confirm(`Esto reemplazará los cuadernos de este dispositivo por la copia del ${fmt(backup.updatedAt)}. ¿Continuar?`)) return;
-      await applyPayload(backup.payload);
+      await applyPayload(backup.payload, backup.updatedAt);
       setLast(backup.updatedAt);
       toast.success("¡Avances descargados en este dispositivo!");
     } catch {
@@ -103,13 +112,22 @@ export function CloudSyncPanel({
       {user ? (
         <>
           <p className="cloud-sync-user">Conectado como <strong>{user.email}</strong><br /><small>Última copia: {fmt(last)}</small></p>
-          <Button onClick={() => void upload()} disabled={busy !== ""}><CloudUpload />{busy === "up" ? "Guardando…" : "Guardar / Sincronizar mis avances"}</Button>
+          <Button onClick={() => void upload()} disabled={busy !== ""}><CloudUpload />{busy === "up" ? "Sincronizando…" : "Guardar / Sincronizar ahora"}</Button>
           <Button variant="outline" onClick={() => void download()} disabled={busy !== ""}><CloudDownload />{busy === "down" ? "Descargando…" : "Descargar en este dispositivo"}</Button>
           <Button variant="ghost" size="sm" onClick={() => void supabase.auth.signOut()}><LogOut />Desconectar Gmail</Button>
         </>
       ) : (
         <Button variant="google" onClick={() => void connect()} disabled={busy !== ""}>{GOOGLE_G}Continuar con Google</Button>
       )}
+      <p className="text-xs text-muted-foreground">{user ? "Los datos de esta cuenta se guardan aparte en este dispositivo." : "Sin cuenta conectada: los datos se guardan como invitado en este dispositivo."} También puedes llevarlos en un archivo, sin internet.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={onExport}><FileDown />Exportar datos</Button>
+        <Button variant="outline" size="sm" asChild>
+          <label className="cursor-pointer"><FileUp />Importar datos
+            <input type="file" accept="application/json,.json" className="sr-only" aria-label="Importar datos" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onImport(f); }} />
+          </label>
+        </Button>
+      </div>
     </div>
   );
 }

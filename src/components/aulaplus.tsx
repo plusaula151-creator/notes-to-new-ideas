@@ -50,11 +50,12 @@ import {
   Trash2,
   Library,
 } from "lucide-react";
-import { loadState, saveState, requestPersistentStorage, loadAllChats, replaceAllChats, deleteChat, type StoredChat } from "@/lib/local-store";
+import { loadState, saveState, requestPersistentStorage, loadAllChats, mergeChats, deleteChat, stateKey, clearState, loadSyncMeta, saveSyncMeta, STATE_KEY, type StoredChat } from "@/lib/local-store";
+import { chatsForNotebooks, parseExport, stateHash, syncDecision } from "@/lib/account-sync";
 import { AiSummaryView, AiNotesAssist } from "./ai-study";
 import { AiFlashcards } from "./ai-flashcards";
-import { uploadBackup, type BackupPayload } from "@/lib/cloud-sync";
-import { CloudSyncPanel, useCloudUser } from "./cloud-sync-panel";
+import { uploadBackup, downloadBackup, backupInfo, type BackupPayload } from "@/lib/cloud-sync";
+import { CloudSyncPanel, useCloudSession } from "./cloud-sync-panel";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -239,7 +240,11 @@ export function AulaPlus() {
   const [restored, setRestored] = useState(false);
   const [wallet, setWallet] = useState<Wallet>(initialWallet);
   const [myBooks, setMyBooks] = useState<LibraryBook[]>([]);
-  const cloudUser = useCloudUser();
+  const { user: cloudUser, ready: authReady } = useCloudSession();
+  const accountId = cloudUser?.id ?? null;
+  // Clave local de la cuenta cuyos datos están cargados ahora mismo (null mientras cambia de cuenta).
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const firstLoad = useRef(true);
   const [online, setOnline] = useState(true);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -248,54 +253,118 @@ export function AulaPlus() {
     window.addEventListener("offline", update);
     return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
   }, []);
+  // Aplica un estado completo; lo que falta vuelve al valor inicial para no mezclar cuentas.
   const applySaved = (saved: SavedState | null) => {
-    if (saved?.classes?.length) setClasses(saved.classes);
-    if (saved?.activeId) setActiveId(saved.activeId);
-    if (saved?.role) { setRole(saved.role); setNav(saved.role === "student" ? "notebooks" : "class"); }
-    if (saved?.user) setUser(saved.user);
-    if (saved?.wallet) setWallet(saved.wallet);
-    if (saved?.library) setMyBooks(saved.library);
+    setClasses(saved?.classes?.length ? saved.classes : createEmptyClassrooms());
+    setActiveId(saved?.activeId ?? "class-0");
+    const r = saved?.role ?? "student";
+    setRole(r); setNav(r === "student" ? "notebooks" : "class");
+    setUser(saved?.user ?? null);
+    setWallet(saved?.wallet ?? initialWallet);
+    setMyBooks(saved?.library ?? []);
+    setSelected(null);
   };
+  const currentState = (): SavedState => ({ ...(user ? { user } : {}), classes, activeId, role, wallet, library: myBooks });
+  const notebookIds = (cls: SavedState["classes"]) => (cls ?? []).flatMap((c) => c.workspace.notebooks.map((n) => n.id));
   useEffect(() => {
+    if (!authReady) return;
     let cancelled = false;
     let timeout: ReturnType<typeof setTimeout> | undefined;
-    // Lectura local (IndexedDB): abre al instante y sin internet.
+    setLoadedKey(null);
     void requestPersistentStorage();
-    void loadState<SavedState>().then((saved) => {
+    void (async () => {
+      const key = stateKey(accountId);
+      let saved = await loadState<SavedState>(key);
+      if (!saved && accountId) {
+        // Primera vez de esta cuenta en este dispositivo: trae su copia de la nube
+        // o, si no tiene, adopta los datos de invitado (que pasan a ser de esta cuenta).
+        const backup = navigator.onLine ? await downloadBackup(accountId).catch(() => null) : null;
+        if (backup?.payload?.state) {
+          saved = backup.payload.state as SavedState;
+          await mergeChats((backup.payload.chats ?? {}) as Record<string, StoredChat>);
+          await saveSyncMeta(accountId, { syncedAt: backup.updatedAt, syncedHash: stateHash(saved) });
+        } else {
+          saved = await loadState<SavedState>(STATE_KEY);
+          if (saved) await clearState(STATE_KEY);
+        }
+        if (saved) await saveState(saved, key);
+      }
       if (cancelled) return;
       applySaved(saved);
+      setLoadedKey(key);
       setRestored(true);
-      timeout = setTimeout(() => {
-        setLoading(false);
-        if (!saved?.user) setLoginOpen(true);
-      }, 900);
-    });
+      if (firstLoad.current) {
+        firstLoad.current = false;
+        timeout = setTimeout(() => { setLoading(false); if (!saved?.user) setLoginOpen(true); }, 900);
+      } else if (!saved?.user) setLoginOpen(true);
+    })();
     return () => { cancelled = true; if (timeout) clearTimeout(timeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [authReady, accountId]);
   useEffect(() => {
-    if (!restored) return;
-    void saveState({ user, classes, activeId, role, wallet, library: myBooks });
-  }, [restored, user, classes, activeId, role, wallet, myBooks]);
+    if (!restored || !loadedKey) return;
+    void saveState(currentState(), loadedKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restored, loadedKey, user, classes, activeId, role, wallet, myBooks]);
   const getPayload = async (): Promise<BackupPayload> => ({
     version: 1,
-    state: { user, classes, activeId, role, wallet, library: myBooks },
-    chats: await loadAllChats(),
+    state: currentState(),
+    chats: chatsForNotebooks(await loadAllChats(), notebookIds(classes)),
   });
-  const applyPayload = async (p: BackupPayload) => {
+  const applyPayload = async (p: BackupPayload, updatedAt?: string) => {
     const state = (p?.state ?? null) as SavedState | null;
-    await replaceAllChats((p?.chats ?? {}) as Record<string, StoredChat>);
-    setSelected(null);
+    await mergeChats((p?.chats ?? {}) as Record<string, StoredChat>);
     applySaved(state);
-    if (state) await saveState(state);
+    if (state && loadedKey) await saveState(state, loadedKey);
+    if (accountId && updatedAt && state) await saveSyncMeta(accountId, { syncedAt: updatedAt, syncedHash: stateHash(state) });
   };
+  /** «Guardar / Sincronizar ahora»: sube o baja la copia de la cuenta activa según qué lado cambió. */
+  async function syncNow(): Promise<string | null> {
+    if (!accountId) return null;
+    const state = currentState();
+    const hash = stateHash(state);
+    const [meta, cloudAt] = await Promise.all([loadSyncMeta(accountId), backupInfo(accountId)]);
+    let decision = syncDecision({ localHash: hash, meta, cloudAt });
+    if (decision === "conflict") {
+      decision = window.confirm("Hay cambios en la nube y en este dispositivo.\n\nAceptar: usar la copia de la nube.\nCancelar: subir la copia de este dispositivo.") ? "download" : "upload";
+    }
+    if (decision === "download") {
+      const backup = await downloadBackup(accountId);
+      if (backup) { await applyPayload(backup.payload, backup.updatedAt); toast.success("Descargamos los cambios de tu cuenta en la nube."); return backup.updatedAt; }
+      decision = "upload";
+    }
+    if (decision === "upload") {
+      const at = await uploadBackup(accountId, await getPayload());
+      await saveSyncMeta(accountId, { syncedAt: at, syncedHash: hash });
+      toast.success("Avances guardados en este dispositivo y en la nube.");
+      return at;
+    }
+    toast.success("Todo está al día en la nube.");
+    return cloudAt;
+  }
+  async function exportData() {
+    const payload = { app: "aulaplus", exportedAt: new Date().toISOString(), ...(await getPayload()) };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `aulaplus-${(user?.name ?? "datos").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase()}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success("Datos exportados en un archivo.");
+  }
+  async function importData(file: File) {
+    const parsed = parseExport(await file.text());
+    if (!parsed) { toast.error("Ese archivo no es una copia de AulaPlus."); return; }
+    if (!window.confirm("Esto reemplazará los datos de esta cuenta en este dispositivo por los del archivo. ¿Continuar?")) return;
+    await applyPayload(parsed);
+    toast.success("Datos importados en este dispositivo.");
+  }
   async function save() {
     setSaving(true);
     try {
-      await saveState({ user, classes, activeId, role, wallet, library: myBooks });
+      if (loadedKey) await saveState(currentState(), loadedKey);
       if (cloudUser && navigator.onLine) {
-        await uploadBackup(cloudUser.id, await getPayload());
-        toast.success("Avances guardados en este dispositivo y en la nube.");
+        await syncNow();
       } else if (cloudUser) {
         toast.success("Sin conexión: avances guardados en este dispositivo. Sincroniza cuando tengas internet.");
       } else {
@@ -305,7 +374,7 @@ export function AulaPlus() {
         });
       }
     } catch {
-      toast.error("No se pudo subir a la nube. Tus avances siguen guardados en este dispositivo.");
+      toast.error("No se pudo sincronizar con la nube. Tus avances siguen guardados en este dispositivo.");
     } finally {
       setSaving(false);
     }
@@ -887,7 +956,7 @@ export function AulaPlus() {
           {profileMode === "account" && <>
             <p><strong>{userName}</strong><br /><span className="text-muted-foreground">{user?.email}</span></p>
             <p className="text-sm">Rol: {role === "student" ? "Estudiante" : "Profesor"}</p>
-            <CloudSyncPanel email={user?.email} getPayload={getPayload} applyPayload={applyPayload} />
+            <CloudSyncPanel email={user?.email} onSync={syncNow} applyPayload={applyPayload} onExport={() => void exportData()} onImport={(f) => void importData(f)} />
           </>}
           {profileMode === "edit" && <form className="modal-form" onSubmit={(e) => { e.preventDefault(); if (!draftName.trim() || !user) return; setUser({ ...user, name: draftName.trim() }); toast.success("Nombre actualizado"); setProfileOpen(false); }}>
             <label>Tu nombre<input className="field" value={draftName} onChange={(e) => setDraftName(e.target.value)} maxLength={40} required /></label>

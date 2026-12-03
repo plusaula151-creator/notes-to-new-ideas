@@ -55,8 +55,21 @@ export async function requestPersistentStorage() {
   }
 }
 
-export const loadState = <T>() => readRaw<T>(STATE_KEY);
-export const saveState = (value: unknown) => writeRaw(STATE_KEY, value);
+/** Cada cuenta de la nube tiene su propio estado local; sin cuenta se usa el espacio de invitado. */
+export const stateKey = (accountId?: string | null) => (accountId ? `${STATE_KEY}:u:${accountId}` : STATE_KEY);
+export const loadState = <T>(key: string = STATE_KEY) => readRaw<T>(key);
+export const saveState = (value: unknown, key: string = STATE_KEY) => writeRaw(key, value);
+export async function clearState(key: string) {
+  const s = idb();
+  if (s) await del(key, s).catch(() => {});
+  try { localStorage.removeItem(key); } catch { /* ignorar */ }
+}
+export const loadSyncMeta = async (accountId: string) => (await readRaw<{ syncedAt?: string; syncedHash?: string }>(`aulaplus:sync:${accountId}`)) ?? {};
+export const saveSyncMeta = (accountId: string, meta: { syncedAt?: string; syncedHash?: string }) => writeRaw(`aulaplus:sync:${accountId}`, meta);
+/** Guarda conversaciones sin borrar las de otras cuentas del mismo dispositivo. */
+export async function mergeChats(chats: Record<string, StoredChat>) {
+  for (const [id, list] of Object.entries(chats)) if (Array.isArray(list)) await saveChat(id, list);
+}
 
 export type StoredChat = { id: string; role: "user" | "assistant"; text: string; chips?: string[]; webQuery?: string }[];
 export const loadChat = async (notebookId: string) => (await readRaw<StoredChat>(CHAT_PREFIX + notebookId)) ?? [];
