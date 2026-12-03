@@ -45,4 +45,4 @@ use the editor.
 - Study tools are material-first: src/lib/milo/material.ts builds mind maps, summaries, flashcards, quizzes and tables from the notebook's sources+notes; engine.ts `notebookTopic` only accepts a curated topic the material itself confirms once it has ≥3 sentences, and names under 3 letters never pick a topic or a web search, so a notebook's name can't pull in unrelated content.
 - Notebook-facing UI names the notebook's assigned pet (notebookPet in src/lib/aulaplus.ts), never "Milo"; the tutor receives it as `tutor` so the AI introduces itself with that name.
 
-- Local state is stored per account: stateKey(accountId) in local-store (guest key when signed out); a new account on a device pulls its cloud backup or adopts the guest data, so accounts never mix. Sync decisions (upload/download/conflict) live in the pure src/lib/account-sync.ts so they are unit tested.
+- Local state is stored per account: stateKey(accountId) in local-store (guest key when signed out); a new account pulls its cloud backup or adopts guest data so accounts never mix; sync decisions live in pure src/lib/account-sync.ts (unit tested).
