@@ -680,8 +680,8 @@ export function AulaPlus() {
                         className="student-select"
                         onClick={() => setFeedback(s)}
                       >
-                        <CompanionAvatar companion={streakPets[index % streakPets.length]?.id} size={64} />
-                        <h3>{s.name}</h3>
+                        <CompanionAvatar companion={streakPets[index % streakPets.length]?.id} size={48} />
+                        <h3 title={s.name}>{s.name}</h3>
                         <span className="pill mint">
                           <Star size={12} />
                           {s.points} puntos
