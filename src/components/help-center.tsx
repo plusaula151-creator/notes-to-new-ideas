@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Search, BookOpen, HelpCircle, MessageCircleQuestion, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
 
 const faqs = [
   { q: "¿Cómo desbloqueo mascotas?", a: "Nubi, Círculo, Cuadrado y Triángulo están contigo desde el nivel 1. Estrella, Hexágono, Rombo y Corazón se desbloquean acumulando puntos de aprendizaje (50, 60, 70 y 80). Se ganan estudiando, sin dinero real.", who: "Estudiantes" },
@@ -27,6 +28,7 @@ function answer(q: string) {
 }
 
 export function HelpCenter() {
+  const { t } = useI18n();
   const [tab, setTab] = useState<"faq" | "guides" | "ask">("faq");
   const [query, setQuery] = useState("");
   const [who, setWho] = useState("Todos");
@@ -36,22 +38,22 @@ export function HelpCenter() {
   return (
     <div className="help-center">
       <div className="tool-switch">
-        <Button size="sm" variant={tab === "faq" ? "default" : "outline"} onClick={() => setTab("faq")}><HelpCircle />Preguntas</Button>
-        <Button size="sm" variant={tab === "guides" ? "default" : "outline"} onClick={() => setTab("guides")}><BookOpen />Guías</Button>
-        <Button size="sm" variant={tab === "ask" ? "default" : "outline"} onClick={() => setTab("ask")}><MessageCircleQuestion />Pregunta</Button>
+        <Button size="sm" variant={tab === "faq" ? "default" : "outline"} onClick={() => setTab("faq")}><HelpCircle />{t("Preguntas")}</Button>
+        <Button size="sm" variant={tab === "guides" ? "default" : "outline"} onClick={() => setTab("guides")}><BookOpen />{t("Guías")}</Button>
+        <Button size="sm" variant={tab === "ask" ? "default" : "outline"} onClick={() => setTab("ask")}><MessageCircleQuestion />{t("Pregunta")}</Button>
       </div>
       {tab === "faq" && <>
-        <div className="help-search"><Search size={16} /><input className="field" placeholder="Buscar…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar preguntas" /></div>
-        <div className="tool-switch">{["Todos", "Estudiantes", "Profesores"].map((w) => <Button key={w} size="sm" variant={who === w ? "secondary" : "ghost"} onClick={() => setWho(w)}>{w}</Button>)}</div>
+        <div className="help-search"><Search size={16} /><input className="field" placeholder={t("Buscar…")} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("Buscar preguntas")} /></div>
+        <div className="tool-switch">{["Todos", "Estudiantes", "Profesores"].map((w) => <Button key={w} size="sm" variant={who === w ? "secondary" : "ghost"} onClick={() => setWho(w)}>{t(w)}</Button>)}</div>
         <div className="help-list">
-          {list.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
-          {!list.length && <p className="text-muted-foreground">Sin resultados.</p>}
+          {list.map((f) => <details key={f.q}><summary>{t(f.q)}</summary><p>{t(f.a)}</p></details>)}
+          {!list.length && <p className="text-muted-foreground">{t("Sin resultados.")}</p>}
         </div>
       </>}
-      {tab === "guides" && <div className="help-list">{guides.map((g) => <details key={g.title} open={g.title === "Primeros pasos"}><summary>{g.title}</summary><ol>{g.steps.map((s) => <li key={s}>{s}</li>)}</ol></details>)}</div>}
+      {tab === "guides" && <div className="help-list">{guides.map((g) => <details key={g.title} open={g.title === "Primeros pasos"}><summary>{t(g.title)}</summary><ol>{g.steps.map((s) => <li key={s}>{t(s)}</li>)}</ol></details>)}</div>}
       {tab === "ask" && <form className="modal-form" onSubmit={(e) => { e.preventDefault(); if (ask.trim()) setReply(answer(ask)); }}>
-        <label>Escribe tu duda<input className="field" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Ej.: ¿cómo subo un PDF?" maxLength={200} /></label>
-        <Button type="submit"><Send />Preguntar</Button>
+        <label>{t("Escribe tu duda")}<input className="field" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={t("Ej.: ¿cómo subo un PDF?")} maxLength={200} /></label>
+        <Button type="submit"><Send />{t("Preguntar")}</Button>
         {reply && <div className="announcement"><p>{reply}</p></div>}
       </form>}
     </div>

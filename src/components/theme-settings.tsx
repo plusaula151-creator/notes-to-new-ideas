@@ -3,6 +3,7 @@ import { Palette, Sun, Moon, School, ImageIcon, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 
 type Theme = "light" | "dark" | "school" | "custom";
 const themes = [
@@ -13,6 +14,7 @@ const themes = [
 ] as const;
 
 export function ThemeSettings() {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>("light");
   const [url, setUrl] = useState("");
@@ -36,7 +38,7 @@ export function ThemeSettings() {
       parsed = new URL(url.trim());
       if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error();
     } catch {
-      toast.error("Pega una URL de imagen válida que comience con https:// o http://.");
+      toast.error(t("Pega una URL de imagen válida que comience con https:// o http://."));
       return;
     }
     setChecking(true);
@@ -48,25 +50,25 @@ export function ThemeSettings() {
       candidate.src = parsed.href;
     });
     setChecking(false);
-    if (!loaded) { toast.error("No se pudo abrir esa imagen. Prueba otra URL."); return; }
+    if (!loaded) { toast.error(t("No se pudo abrir esa imagen. Prueba otra URL.")); return; }
     setImage(parsed.href);
     setTheme("custom");
-    toast.success("¡Tu nuevo fondo está listo!");
+    toast.success(t("¡Tu nuevo fondo está listo!"));
   }
   return <>
-    <Button variant="ghost" size="icon" aria-label="Cambiar tema y fondo" title="Tema y fondo" onClick={() => setOpen(true)}><Palette /></Button>
+    <Button variant="ghost" size="icon" aria-label={t("Cambiar tema y fondo")} title={t("Tema y fondo")} onClick={() => setOpen(true)}><Palette /></Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Tu espacio, tu estilo</DialogTitle><DialogDescription>Tema y fondo</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{t("Tu espacio, tu estilo")}</DialogTitle><DialogDescription>{t("Tema y fondo")}</DialogDescription></DialogHeader>
         <div className="theme-options">
           {themes.map(({ id, label, icon: Icon }) => <Button key={id} variant="outline" className={`theme-option ${theme === id ? "selected" : ""}`} onClick={() => setTheme(id)}>
-            <span className={`theme-swatch swatch-${id}`}><Icon /></span><span>{label}</span>{theme === id && <Check className="ml-auto" />}
+            <span className={`theme-swatch swatch-${id}`}><Icon /></span><span>{t(label)}</span>{theme === id && <Check className="ml-auto" />}
           </Button>)}
         </div>
         {theme === "custom" && <form onSubmit={applyImage} className="modal-form">
-          <label htmlFor="background-url">URL de la imagen de fondo</label>
+          <label htmlFor="background-url">{t("URL de la imagen de fondo")}</label>
           <input id="background-url" className="field" type="url" placeholder="https://…/imagen.jpg" value={url} onChange={(e) => setUrl(e.target.value)} required />
-          <Button type="submit" disabled={checking}><ImageIcon />{checking ? "Abriendo imagen…" : "Aplicar fondo"}</Button>
+          <Button type="submit" disabled={checking}><ImageIcon />{checking ? t("Abriendo imagen…") : t("Aplicar fondo")}</Button>
         </form>}
       </DialogContent>
     </Dialog>

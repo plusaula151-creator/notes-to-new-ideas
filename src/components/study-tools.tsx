@@ -21,12 +21,14 @@ import { Coins, Smile, Meh, Frown } from "lucide-react";
 import { toast } from "sonner";
 import { AiMindMapView } from "./ai-study";
 import { StreakPetAvatar } from "./streak-pet";
+import { useI18n } from "@/lib/i18n";
 
 type Tool = "map" | "quiz" | "table" | "audio";
 
 function AudioPlayer({ title, lines, companion }: { title: string; lines: string[]; companion?: string | undefined }) {
+  const { t } = useI18n();
   const pet = notebookPet(companion);
-  const script = `Resumen de ${title}. ${lines.join(" ")}`;
+  const script = `${t("Resumen de {title}", { title })}. ${lines.join(" ")}`;
   const total = Math.max(8, Math.round(script.split(/\s+/).length / 2.6));
   const [pos, setPos] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -87,7 +89,7 @@ function AudioPlayer({ title, lines, companion }: { title: string; lines: string
           <StreakPetAvatar custom={{ pet: pet.id, skin: "normal", accessories: [] }} size={64} animated={false} />
         </span>
         <div className="flex-1 min-w-0">
-          <small className="subtitle">Resumen en audio · {pet.name}</small>
+          <small className="subtitle">{t("Resumen en audio")} · {pet.name}</small>
           <h3 className="truncate">{title}</h3>
         </div>
         <div className={`audio-wave ${playing ? "on" : ""}`} aria-hidden>
@@ -103,7 +105,7 @@ function AudioPlayer({ title, lines, companion }: { title: string; lines: string
         max={total}
         step={1}
         value={pos}
-        aria-label="Progreso del audio"
+        aria-label={t("Progreso del audio")}
         onChange={(e) => {
           const v = Number(e.target.value);
           setPos(v);
@@ -118,7 +120,7 @@ function AudioPlayer({ title, lines, companion }: { title: string; lines: string
         <Button
           variant="outline"
           size="icon"
-          aria-label="Reiniciar"
+          aria-label={t("Reiniciar")}
           onClick={() => {
             pause();
             setPos(0);
@@ -127,14 +129,14 @@ function AudioPlayer({ title, lines, companion }: { title: string; lines: string
           <RotateCcw />
         </Button>
         {playing ? (
-          <Button size="lg" className="rounded-full" aria-label="Pausar" onClick={pause}>
+          <Button size="lg" className="rounded-full" aria-label={t("Pausar")} onClick={pause}>
             <Pause />
           </Button>
         ) : (
           <Button
             size="lg"
             className="rounded-full"
-            aria-label="Reproducir"
+            aria-label={t("Reproducir")}
             onClick={() => play(pos >= total ? 0 : pos)}
           >
             <Play />
@@ -143,7 +145,7 @@ function AudioPlayer({ title, lines, companion }: { title: string; lines: string
         <Button
           variant="outline"
           size="sm"
-          aria-label="Velocidad"
+          aria-label={t("Velocidad")}
           onClick={() => setRate((r) => (r >= 1.5 ? 0.75 : r + 0.25))}
         >
           <Gauge />
@@ -169,6 +171,7 @@ const tabs: { id: Tool; label: string; icon: typeof Network }[] = [
 ];
 
 function ToolSwitch({ tool, setTool }: { tool: Tool; setTool: (t: Tool) => void }) {
+  const { t } = useI18n();
   return (
     <div className="tool-switch">
       {tabs.map((t) => (
@@ -179,7 +182,7 @@ function ToolSwitch({ tool, setTool }: { tool: Tool; setTool: (t: Tool) => void 
           onClick={() => setTool(t.id)}
         >
           <t.icon />
-          {t.label}
+          {t(t.label)}
         </Button>
       ))}
     </div>
@@ -199,6 +202,7 @@ export function StudyTools({
   onWalletChange?: (w: Wallet) => void;
   /** Muestra una sola herramienta como pestaña propia del cuaderno. */ only?: Tool;
 }) {
+  const { t } = useI18n();
   const studio = notebook.studio ?? {};
   const [toolState, setToolState] = useState<Tool>((studio.tool as Tool) ?? "map");
   const tool = only ?? toolState;
@@ -237,13 +241,13 @@ export function StudyTools({
         <div className="quiz">
           {quiz.length === 0 && (
             <p className="text-muted-foreground">
-              Necesito fuentes un poco más largas para crear preguntas.
+              {t("Necesito fuentes un poco más largas para crear preguntas.")}
             </p>
           )}
           {quiz.length > 0 && (
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="pill mint">
-                Aciertos: {score} / {quiz.length}
+                {t("Aciertos:")} {score} / {quiz.length}
               </span>
               <div className="flex gap-2 flex-wrap">
               <Button
@@ -255,7 +259,7 @@ export function StudyTools({
                 }}
               >
                 <RotateCcw />
-                Reintentar
+                {t("Reintentar")}
               </Button>
               <Button
                 size="sm"
@@ -266,7 +270,7 @@ export function StudyTools({
                 }}
               >
                 <Shuffle />
-                Otras preguntas
+                {t("Otras preguntas")}
               </Button>
               </div>
             </div>
@@ -284,13 +288,13 @@ export function StudyTools({
                 onReward={(coins) => {
                   onWalletChange({ ...wallet, coins: wallet.coins + coins });
                   save({ rewarded: true });
-                  toast.success(`¡Ganaste ${coins} monedas de estudio! 🪙`);
+                  toast.success(t("¡Ganaste {coins} monedas de estudio! 🪙", { coins }));
                 }}
                 onFeeling={(f) => {
                   const days = nextReviewDays(f);
                   const when = new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
                   save({ feeling: f, nextReview: when });
-                  toast.success(`Próximo repaso en ${days} ${days === 1 ? "día" : "días"} 📅`);
+                  toast.success(t("Próximo repaso en {days} {unit} 📅", { days, unit: days === 1 ? t("día") : t("días") }));
                 }}
               />
             )}
@@ -328,9 +332,9 @@ export function StudyTools({
           <table className="data-table">
             <thead>
               <tr>
-                <th>Concepto</th>
-                <th>Veces</th>
-                <th>Contexto</th>
+                <th>{t("Concepto")}</th>
+                <th>{t("Veces")}</th>
+                <th>{t("Contexto")}</th>
               </tr>
             </thead>
             <tbody>
@@ -368,31 +372,32 @@ function SessionResult({
   onReward: (coins: number) => void;
   onFeeling: (f: SessionFeeling) => void;
 }) {
+  const { t } = useI18n();
   const coins = sessionReward(total ? score / total : 0, streak);
   const feelings: { id: SessionFeeling; label: string; icon: typeof Smile }[] = [
-    { id: "facil", label: "Fácil", icon: Smile },
-    { id: "regular", label: "Regular", icon: Meh },
-    { id: "dificil", label: "Difícil", icon: Frown },
+    { id: "facil", label: t("Fácil"), icon: Smile },
+    { id: "regular", label: t("Regular"), icon: Meh },
+    { id: "dificil", label: t("Difícil"), icon: Frown },
   ];
   return (
     <div className="session-result">
-      <h3>¡Sesión de repaso completada!</h3>
+      <h3>{t("¡Sesión de repaso completada!")}</h3>
       <p className="text-muted-foreground">
-        Precisión: {Math.round((score / total) * 100)}% · Racha: {streak}{" "}
-        {streak === 1 ? "día" : "días"}
+        {t("Precisión:")} {Math.round((score / total) * 100)}% · {t("Racha:")} {streak}{" "}
+        {streak === 1 ? t("día") : t("días")}
       </p>
       {rewarded ? (
         <span className="pill yellow">
-          <Coins size={14} /> +{coins} monedas recogidas
+          <Coins size={14} /> +{coins} {t("monedas recogidas")}
         </span>
       ) : (
         <Button onClick={() => onReward(coins)}>
-          <Coins /> Recoger {coins} monedas
+          <Coins /> {t("Recoger {coins} monedas", { coins })}
         </Button>
       )}
       <div className="feeling-picker">
         <p>
-          <strong>¿Cómo sentiste la sesión?</strong>
+          <strong>{t("¿Cómo sentiste la sesión?")}</strong>
         </p>
         <div className="feeling-options">
           {feelings.map((f) => (
@@ -408,8 +413,7 @@ function SessionResult({
         </div>
         {feeling && (
           <small className="text-muted-foreground">
-            Ajustaremos tu próximo repaso: en {nextReviewDays(feeling)}{" "}
-            {nextReviewDays(feeling) === 1 ? "día" : "días"}.
+            {t("Ajustaremos tu próximo repaso: en {days} {unit}.", { days: nextReviewDays(feeling), unit: nextReviewDays(feeling) === 1 ? t("día") : t("días") })}
           </small>
         )}
       </div>

@@ -73,7 +73,7 @@ import { HelpCenter } from "./help-center";
 import { LibraryView } from "./library-view";
 import { notebookFromBook, type LibraryBook } from "@/lib/library";
 import { StudyTools } from "./study-tools";
-import { languages, t as tr } from "@/lib/i18n";
+import { formatDate, I18nProvider, languages, monthNames, t as tr, translate, useI18n, weekdayNames } from "@/lib/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   createEmptyClassrooms,
@@ -110,6 +110,7 @@ function CompanionAvatar({ companion, size = 72, animated = false }: { companion
 
 /** Selector de mascota para un cuaderno (las bloqueadas se ganan con puntos). */
 function CompanionPicker({ value, onChange, totalPoints }: { value: string | undefined; onChange: (pet: StreakPetId) => void; totalPoints: number }) {
+  const { t } = useI18n();
   const current = streakPets.some((p) => p.id === value) ? value : "cloud";
   return (
     <div className="wardrobe-pets">
@@ -129,13 +130,13 @@ function CompanionPicker({ value, onChange, totalPoints }: { value: string | und
             <StreakPetAvatar custom={{ pet: p.id, skin: "normal", accessories: [] }} size={52} animated={false} />
             <small>{p.name}</small>
             {selected ? (
-              <span className="wardrobe-tag on"><Check size={11} /> Elegida</span>
+              <span className="wardrobe-tag on"><Check size={11} /> {t("Elegida")}</span>
             ) : p.cost === 0 ? (
-              <span className="wardrobe-tag">Gratis</span>
+              <span className="wardrobe-tag">{t("Gratis")}</span>
             ) : locked ? (
               <span className="wardrobe-tag lock">{p.cost} pts</span>
             ) : (
-              <span className="wardrobe-tag on">¡Desbloqueada!</span>
+              <span className="wardrobe-tag on">{t("¡Desbloqueada!")}</span>
             )}
           </button>
         );
@@ -160,11 +161,12 @@ export function Logo() {
   );
 }
 function Progress({ points, name }: { points: number; name: string }) {
+  const { t } = useI18n();
   return (
     <div className="pet-progress">
       <div className="progress-label">
         <span>
-          {name} · Nivel {petLevel(points)}
+          {name} · {t("Nivel {level}", { level: petLevel(points) })}
         </span>
         <span>{points % 10}/10 pts</span>
       </div>
@@ -187,13 +189,14 @@ function Modal({
   description?: string;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            {description || "Tu próxima aventura de aprendizaje empieza aquí."}
+            {description || t("Tu próxima aventura de aprendizaje empieza aquí.")}
           </DialogDescription>
         </DialogHeader>
         {children}
@@ -220,9 +223,8 @@ export function AulaPlus() {
   const [create, setCreate] = useState(false);
   const [todayLabel, setTodayLabel] = useState("");
   useEffect(() => {
-    const label = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
-    setTodayLabel(label.charAt(0).toUpperCase() + label.slice(1));
-  }, []);
+    setTodayLabel(formatDate(new Date(), user?.lang ?? "es", { weekday: "long", day: "numeric", month: "long" }));
+  }, [user?.lang]);
   const [newName, setNewName] = useState("");
   const [tone, setTone] = useState("mint");
   const [companion, setCompanion] = useState<StreakPetId>("cloud");
@@ -233,6 +235,7 @@ export function AulaPlus() {
   const [draftName, setDraftName] = useState("");
   const userName = user?.name ?? "";
   const lang = user?.lang ?? "es";
+  const tt = (text: string, values?: Record<string, string | number>) => translate(lang, text, values);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<Student | null>(null);
   const [notifications, setNotifications] = useState(false);
@@ -406,7 +409,7 @@ export function AulaPlus() {
     { key: "tools", label: tr(lang, "tools"), icon: Timer },
     { key: "announcements", label: tr(lang, "announcements"), icon: Megaphone },
     { key: "library", label: tr(lang, "library"), icon: Library },
-    { key: "calendar", label: "Calendario", icon: CalendarDays },
+    { key: "calendar", label: tr(lang, "calendar"), icon: CalendarDays },
   ];
   const navItems = role === "student" ? studentNav : teacherNav;
   const pageTitle = notebook?.name || navItems.find((n) => n.key === nav)?.label || "AulaPlus";
@@ -471,13 +474,14 @@ export function AulaPlus() {
     toast.success(`¡Tu cuaderno de ${nb.name} está listo!`);
   }
   return (
-    <>
+    <I18nProvider lang={lang}>
+      <>
       {loading && (
         <div className="loading-screen">
           <Button variant="ghost" onClick={() => setLoading(false)} aria-label="Abrir AulaPlus">
             <Logo />
           </Button>
-          <p>Preparando tu próxima aventura…</p>
+          <p>{tt("Preparando tu próxima aventura…")}</p>
         </div>
       )}
       {loginOpen && !user && <LoginScreen onDone={(name, email) => { setUser({ name, email, lang: "es" }); setLoginOpen(false); setRoleModal(true); }} />}
@@ -488,7 +492,7 @@ export function AulaPlus() {
         />
         <aside className={`sidebar ${mobile ? "open" : ""}`}>
           <Logo />
-          <div className="sidebar-label">MI ESPACIO DE APRENDIZAJE</div>
+          <div className="sidebar-label">{tt("Mi espacio de aprendizaje").toUpperCase()}</div>
           <nav>
             {navItems.map((item) => (
               <Button
@@ -502,15 +506,15 @@ export function AulaPlus() {
               </Button>
             ))}
           </nav>
-          <div className="sidebar-label">UN POCO MÁS</div>
+          <div className="sidebar-label">{tt("Un poco más").toUpperCase()}</div>
           <Button variant="ghost" className="nav-item" onClick={() => setHelp(true)}>
             <HelpCircle />
             {tr(lang, "help")}
           </Button>
           <div className="side-mascot">
             <NubiAvatar size={96} animated />
-            <h3 className="text-sm">¡Pequeños pasos, grandes logros!</h3>
-            <p>Tu esfuerzo te hace crecer.</p>
+            <h3 className="text-sm">{tt("¡Pequeños pasos, grandes logros!")}</h3>
+            <p>{tt("Tu esfuerzo te hace crecer.")}</p>
           </div>
           <div className="profile">
             <span className="avatar">{userName.slice(0, 1)}</span>
@@ -520,17 +524,17 @@ export function AulaPlus() {
               </strong>
               <br />
               <small>
-                {role === "student" ? "Estudiante" : "Profesor"}
+                {role === "student" ? tt("Estudiante") : tt("Profesor")}
               </small>
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button title="Mi cuenta" aria-label="Mi cuenta" variant="ghost" size="icon" className="ml-auto">
+                <Button title={tt("Mi cuenta")} aria-label={tt("Mi cuenta")} variant="ghost" size="icon" className="ml-auto">
                   <ChevronDown />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" side="top">
-                {([["account", "Cuenta"], ["settings", "Configuración"], ["edit", "Editar Perfil"]] as const).map(([m, label]) => (
+                {([["account", tt("Cuenta")], ["settings", tt("Configuración")], ["edit", tt("Editar Perfil")]] as const).map(([m, label]) => (
                   <DropdownMenuItem key={m} onSelect={() => { setProfileMode(m); setDraftName(userName); setProfileOpen(true); }}>{label}</DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -545,23 +549,23 @@ export function AulaPlus() {
                 size="icon"
                 className="menu-toggle"
                 onClick={() => setMobile(true)}
-                aria-label="Abrir menú"
+                aria-label={tt("Abrir menú")}
               >
                 <Menu />
               </Button>
               <span className="topbar-title">{pageTitle}</span>
             </div>
             <div className="topbar-actions">
-              {!online && <span className="offline-badge" title="Todo sigue funcionando y se guarda en este dispositivo"><WifiOff size={13} />Sin conexión</span>}
+              {!online && <span className="offline-badge" title={tt("Todo sigue funcionando y se guarda en este dispositivo")}><WifiOff size={13} />{tt("Sin conexión")}</span>}
               <ThemeSettings />
               <Button variant="outline" className="role-pill" onClick={() => setRoleModal(true)}>
                 {role === "student" ? <GraduationCap /> : <School />}
-                {role === "student" ? "Modo estudiante" : "Modo profesor"}
+                {role === "student" ? tt("Modo estudiante") : tt("Modo profesor")}
                 <ChevronDown />
               </Button>
               <Button
-                title={cloudUser ? "Guardar y sincronizar avances" : "Guardar avances"}
-                aria-label={cloudUser ? "Guardar y sincronizar avances" : "Guardar avances"}
+                title={cloudUser ? tt("Guardar y sincronizar avances") : tt("Guardar avances")}
+                aria-label={cloudUser ? tt("Guardar y sincronizar avances") : tt("Guardar avances")}
                 variant="ghost"
                 size="icon"
                 disabled={saving}
@@ -573,7 +577,7 @@ export function AulaPlus() {
                 variant="ghost"
                 size="icon"
                 className="notification"
-                aria-label="Notificaciones"
+                aria-label={tt("Notificaciones")}
                 onClick={() => setNotifications(true)}
               >
                 <Bell size={19} />
@@ -635,7 +639,7 @@ export function AulaPlus() {
                     <h1>
                       {tr(lang, "hello")}, profe {userName}! <span className="text-primary">☀</span>
                     </h1>
-                    <p className="subtitle">Tu clase está lista para una nueva aventura.</p>
+                    <p className="subtitle">{tt("Tu clase está lista para una nueva aventura.")}</p>
                   </div>
                   <span className="pill mint">
                     <School size={13} />
@@ -644,15 +648,12 @@ export function AulaPlus() {
                 </div>
                 <div className="welcome-band">
                   <div className="welcome-copy">
-                    <span className="pill mint">UN EQUIPO EXTRAORDINARIO</span>
-                    <h2 className="mt-2">Juntos aprendemos más.</h2>
-                    <p>
-                      Cada participación cuenta. Celebra el esfuerzo y acompaña a tu clase en cada
-                      paso.
-                    </p>
+                    <span className="pill mint">{tt("Un equipo extraordinario").toUpperCase()}</span>
+                    <h2 className="mt-2">{tt("Juntos aprendemos más.")}</h2>
+                    <p>{tt("Cada participación cuenta. Celebra el esfuerzo y acompaña a tu clase en cada paso.")}</p>
                     <Button onClick={() => changeNav("groups")}>
                       <Users />
-                      Crear grupos
+                      {tt("Crear grupos")}
                       <ArrowRight />
                     </Button>
                   </div>
@@ -660,17 +661,17 @@ export function AulaPlus() {
                   <Star className="welcome-star" size={27} />
                 </div>
                 <div className="stats">
-                  <Stat icon={Users} value={workspace.students.length} label="Estudiantes" />
+                  <Stat icon={Users} value={workspace.students.length} label={tt("Estudiantes")} />
                   <Stat
                     icon={Star}
                     value={workspace.students.reduce((s, n) => s + n.points, 0)}
-                    label="Puntos de la clase"
+                    label={tt("Puntos de la clase")}
                   />
-                  <Stat icon={Trophy} value={activeClass.name} label="Mi gran equipo" />
+                  <Stat icon={Trophy} value={activeClass.name} label={tt("Mi gran equipo")} />
                 </div>
                 <div className="section-heading">
-                  <h2>Mi clase</h2>
-                  <span className="pill mint">{workspace.students.length} presentes</span>
+                  <h2>{tt("Mi clase")}</h2>
+                  <span className="pill mint">{workspace.students.length} {tt("presentes")}</span>
                 </div>
                 <div className="students-grid">
                   {workspace.students.map((s, index) => (
@@ -684,7 +685,7 @@ export function AulaPlus() {
                         <h3 title={s.name}>{s.name}</h3>
                         <span className="pill mint">
                           <Star size={12} />
-                          {s.points} puntos
+                          {s.points} {tt("puntos")}
                         </span>
                       </Button>
                     </article>
@@ -707,7 +708,7 @@ export function AulaPlus() {
                     <h1>
                       {tr(lang, "hello")}, {userName}! <span className="text-primary">☀</span>
                     </h1>
-                    <p className="subtitle">Un buen día para aprender algo increíble.</p>
+                    <p className="subtitle">{tt("Un buen día para aprender algo increíble.")}</p>
                   </div>
                   <span className="date-chip">
                     <CalendarDays size={15} />
@@ -718,17 +719,13 @@ export function AulaPlus() {
                   <div className="welcome-copy">
                     <span className="pill mint">
                       <Star size={11} />
-                      CADA DÍA CUENTA
+                      {tt("Cada día cuenta").toUpperCase()}
                     </span>
-                    <h2 className="mt-2">
-                      Tu próxima aventura
-                      <br />
-                      empieza en un cuaderno.
-                    </h2>
+                    <h2 className="mt-2">{tt("Tu próxima aventura empieza en un cuaderno.")}</h2>
                     <p>
-                      Descubre, pregunta y aprende a tu ritmo.
+                      {tt("Descubre, pregunta y aprende a tu ritmo.")}
                       <br />
-                      Tus mascotas crecen contigo.
+                      {tt("Tus mascotas crecen contigo.")}
                     </p>
                     <Button
                       onClick={() => {
@@ -737,7 +734,7 @@ export function AulaPlus() {
                         else setCreate(true);
                       }}
                     >
-                      ¡Vamos a aprender!
+                      {tt("¡Vamos a aprender!")}
                       <ArrowRight />
                     </Button>
                   </div>
@@ -748,29 +745,29 @@ export function AulaPlus() {
                   <Stat
                     icon={BookOpen}
                     value={workspace.notebooks.length}
-                    label="Cuadernos por explorar"
+                    label={tt("Cuadernos por explorar")}
                   />
                   <Stat
                     icon={Flame}
                     value={Math.max(0, ...workspace.notebooks.map((n) => n.streak))}
-                    label="Días de mejor racha"
+                    label={tt("Días de mejor racha")}
                   />
                   <Stat
                     icon={Star}
                     value={workspace.notebooks.reduce((a, n) => a + n.points, 0)}
-                    label="Puntos de aprendizaje"
+                    label={tt("Puntos de aprendizaje")}
                   />
                 </div>
                 <div className="dashboard-grid">
                   <section>
                     <div className="section-heading">
                       <div>
-                        <h2>Mis cuadernos</h2>
-                        <p>Un mundo nuevo en cada asignatura.</p>
+                        <h2>{tt("Mis cuadernos")}</h2>
+                        <p>{tt("Un mundo nuevo en cada asignatura.")}</p>
                       </div>
                       <Button size="sm" onClick={() => setCreate(true)}>
                         <Plus />
-                        Crear cuaderno
+                        {tt("Crear cuaderno")}
                       </Button>
                     </div>
                     <div className="notebook-grid">
@@ -788,11 +785,11 @@ export function AulaPlus() {
                   <aside className="dashboard-aside">
                     <section className="side-section">
                       <div className="section-heading">
-                        <h3>Lo que viene</h3>
+                        <h3>{tt("Lo que viene")}</h3>
                         <Button
                           variant="ghost"
                           size="icon"
-                          aria-label="Abrir calendario"
+                          aria-label={tt("Abrir calendario")}
                           onClick={() => changeNav("calendar")}
                         >
                           <ArrowUpRight />
@@ -806,26 +803,26 @@ export function AulaPlus() {
                         className="text-xs px-0 mt-3"
                         onClick={() => changeNav("calendar")}
                       >
-                        Ver mi calendario
+                        {tt("Ver mi calendario")}
                         <ArrowRight />
                       </Button>
                     </section>
                     <section className="side-section">
                       <div className="section-heading">
-                        <h3>Tu pequeño equipo</h3>
+                        <h3>{tt("Tu pequeño equipo")}</h3>
                         <span className="pill peach">
                           <Heart size={10} />
                           {workspace.notebooks.length}
                         </span>
                       </div>
-                      <p className="text-xs text-muted-foreground">¡Tus compañeros de aventura!</p>
+                      <p className="text-xs text-muted-foreground">{tt("¡Tus compañeros de aventura!")}</p>
                       <div className="mini-pets">
                         {workspace.notebooks.slice(0, 3).map((n) => (
                           <div className="mini-pet" key={n.id}>
                             <CompanionAvatar companion={n.companion} size={56} />
                             <p>{n.name}</p>
                             <span className="text-[9px] text-muted-foreground">
-                              Nivel {petLevel(n.points)}
+                              {tt("Nivel {level}", { level: petLevel(n.points) })}
                             </span>
                           </div>
                         ))}
@@ -835,14 +832,14 @@ export function AulaPlus() {
                         className="text-xs px-0"
                         onClick={() => changeNav("pets")}
                       >
-                        Conocer a mis mascotas
+                        {tt("Conocer a mis mascotas")}
                         <ArrowRight />
                       </Button>
                     </section>
                     <div className="tip">
                       <h3>
                         <Lightbulb size={16} />
-                        Un consejo de {notebookPet(wallet.custom.pet).name}
+                        {tt("Un consejo de {name}", { name: notebookPet(wallet.custom.pet).name })}
                       </h3>
                       <p>
                         Estudiar un poquito cada día es mejor que hacerlo todo de una vez. ¡Tú
@@ -855,7 +852,7 @@ export function AulaPlus() {
             )}
             <footer className="page-foot">
               <Heart size={11} />
-              Hecho para aprender, crecer y disfrutar.
+              {tt("Hecho para aprender, crecer y disfrutar.")}
             </footer>
           </main>
         </div>
@@ -863,52 +860,52 @@ export function AulaPlus() {
       <Modal
         open={roleModal}
         onOpenChange={setRoleModal}
-        title="¡Bienvenido a AulaPlus!"
-        description="Un lugar para aprender y crecer juntos."
+        title={tt("¡Bienvenido a AulaPlus!")}
+        description={tt("Un lugar para aprender y crecer juntos.")}
       >
         <div className="role-content">
           <NubiAvatar size={110} animated />
-          <h1>¿Eres Profesor o Estudiante?</h1>
-          <p className="onboarding-desc">Elige tu espacio y comienza la aventura.</p>
+          <h1>{tt("¿Eres Profesor o Estudiante?")}</h1>
+          <p className="onboarding-desc">{tt("Elige tu espacio y comienza la aventura.")}</p>
           <div className="role-options">
             <Button variant="outline" className="role-option" onClick={() => chooseRole("student")}>
               <GraduationCap />
-              Soy estudiante<small>Mi curiosidad no tiene límites</small>
+              {tt("Soy estudiante")}<small>{tt("Mi curiosidad no tiene límites")}</small>
             </Button>
             <Button variant="outline" className="role-option" onClick={() => chooseRole("teacher")}>
               <School />
-              Soy profesor<small>Inspiramos grandes ideas</small>
+              {tt("Soy profesor")}<small>{tt("Inspiramos grandes ideas")}</small>
             </Button>
           </div>
-          <p className="role-banner">Puedes cambiar de espacio cuando quieras.</p>
+          <p className="role-banner">{tt("Puedes cambiar de espacio cuando quieras.")}</p>
         </div>
       </Modal>
-      <Modal open={create} onOpenChange={setCreate} title="Un nuevo cuaderno">
+      <Modal open={create} onOpenChange={setCreate} title={tt("Un nuevo cuaderno")}>
         <form className="modal-form" onSubmit={addNotebook}>
           <label>
-            Nombre de tu cuaderno
+            {tt("Nombre de tu cuaderno")}
             <input
               autoFocus
               className="field"
-              placeholder="Por ejemplo, Inglés"
+              placeholder={tt("Por ejemplo, Inglés")}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               required
               maxLength={70}
             />
           </label>
-          <label>Tu compañero de aventura</label>
+          <label>{tt("Tu compañero de aventura")}</label>
           <CompanionPicker
             value={companion}
             onChange={setCompanion}
             totalPoints={workspace.notebooks.reduce((a, nb) => a + nb.points, 0)}
           />
-          <label>Elige un color</label>
+          <label>{tt("Elige un color")}</label>
           <div className="color-options">
             {tones.map((t) => (
               <Button
                 variant="ghost"
-                aria-label={`Color ${t}`}
+                aria-label={`${tt("Color")} ${t}`}
                 title={t}
                 key={t}
                 className={`color-choice tone-${t} ${tone === t ? "selected" : ""}`}
@@ -921,23 +918,23 @@ export function AulaPlus() {
           </div>
           <Button type="submit">
             <Plus />
-            Crear mi cuaderno
+            {tt("Crear mi cuaderno")}
           </Button>
         </form>
       </Modal>
       <Modal
         open={help}
         onOpenChange={setHelp}
-        title="Estamos para acompañarte"
-        description="Preguntas frecuentes, guías y respuestas rápidas"
+        title={tt("Estamos para acompañarte")}
+        description={tt("Preguntas frecuentes, guías y respuestas rápidas")}
       >
         <HelpCenter />
       </Modal>
       <Modal
         open={notifications}
         onOpenChange={setNotifications}
-        title="Tu buzón de novedades"
-        description="Pequeñas noticias, grandes sonrisas."
+        title={tt("Tu buzón de novedades")}
+        description={tt("Pequeñas noticias, grandes sonrisas.")}
       >
         {workspace.announcements.map((a) => (
           <div className="announcement" key={a.id}>
@@ -949,24 +946,24 @@ export function AulaPlus() {
       <Modal
         open={profileOpen}
         onOpenChange={setProfileOpen}
-        title={profileMode === "account" ? "Mi cuenta" : profileMode === "settings" ? "Configuración" : "Editar Perfil"}
-        description="Tus avances se guardan automáticamente en este dispositivo, incluso sin internet."
+        title={profileMode === "account" ? tt("Mi cuenta") : profileMode === "settings" ? tt("Configuración") : tt("Editar Perfil")}
+        description={tt("Tus avances se guardan automáticamente en este dispositivo, incluso sin internet.")}
       >
         <div className="modal-form">
           {profileMode === "account" && <>
             <p><strong>{userName}</strong><br /><span className="text-muted-foreground">{user?.email}</span></p>
-            <p className="text-sm">Rol: {role === "student" ? "Estudiante" : "Profesor"}</p>
+            <p className="text-sm">{tt("Rol:")} {role === "student" ? tt("Estudiante") : tt("Profesor")}</p>
             <CloudSyncPanel email={user?.email} onSync={syncNow} applyPayload={applyPayload} onExport={() => void exportData()} onImport={(f) => void importData(f)} />
           </>}
-          {profileMode === "edit" && <form className="modal-form" onSubmit={(e) => { e.preventDefault(); if (!draftName.trim() || !user) return; setUser({ ...user, name: draftName.trim() }); toast.success("Nombre actualizado"); setProfileOpen(false); }}>
-            <label>Tu nombre<input className="field" value={draftName} onChange={(e) => setDraftName(e.target.value)} maxLength={40} required /></label>
-            <Button type="submit"><Check />Guardar</Button>
+          {profileMode === "edit" && <form className="modal-form" onSubmit={(e) => { e.preventDefault(); if (!draftName.trim() || !user) return; setUser({ ...user, name: draftName.trim() }); toast.success(tt("Nombre actualizado")); setProfileOpen(false); }}>
+            <label>{tt("Tu nombre")}<input className="field" value={draftName} onChange={(e) => setDraftName(e.target.value)} maxLength={40} required /></label>
+            <Button type="submit"><Check />{tt("Guardar")}</Button>
           </form>}
-          {profileMode === "settings" && <label>Idioma
+          {profileMode === "settings" && <label>{tt("Idioma")}
             <select className="field" value={lang} onChange={(e) => { if (user) setUser({ ...user, lang: e.target.value }); document.documentElement.lang = e.target.value; }}>
               {languages.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
             </select>
-            <small className="text-muted-foreground">El menú y los saludos cambian de idioma; el resto del contenido sigue en español por ahora.</small>
+            <small className="text-muted-foreground">{tt("La interfaz, los botones, las vistas y los modales se muestran en el idioma elegido. Todo funciona sin conexión.")}</small>
           </label>}
         </div>
       </Modal>
@@ -976,14 +973,14 @@ export function AulaPlus() {
           if (!v) setFeedback(null);
         }}
         title={feedback ? `¡Un paso más, ${feedback.name.split(" ")[0] || ""}!` : "Evaluación"}
-        description="Celebra habilidades y acompaña el aprendizaje."
+        description={tt("Celebra habilidades y acompaña el aprendizaje.")}
       >
         <div className="modal-form">
           {[
-            { name: "Trabajo en equipo", pts: 2, icon: Users },
-            { name: "Participó en clase", pts: 1, icon: MessageCircle },
-            { name: "Ayudó a un compañero", pts: 2, icon: Heart },
-            { name: "Tarea sin hacer", pts: -1, icon: ListTodo },
+            { name: tt("Trabajo en equipo"), pts: 2, icon: Users },
+            { name: tt("Participó en clase"), pts: 1, icon: MessageCircle },
+            { name: tt("Ayudó a un compañero"), pts: 2, icon: Heart },
+            { name: tt("Tarea sin hacer"), pts: -1, icon: ListTodo },
           ].map((skill) => (
             <Button
               variant="outline"
@@ -998,7 +995,7 @@ export function AulaPlus() {
                   ),
                 }));
                 toast.success(
-                  `${skill.name}: ${skill.pts > 0 ? "+" : ""}${skill.pts} ${Math.abs(skill.pts) === 1 ? "punto" : "puntos"}`,
+                  `${skill.name}: ${skill.pts > 0 ? "+" : ""}${skill.pts} ${Math.abs(skill.pts) === 1 ? tt("punto") : tt("puntos")}`,
                 );
                 setFeedback(null);
               }}
@@ -1015,7 +1012,8 @@ export function AulaPlus() {
           ))}
         </div>
       </Modal>
-    </>
+      </>
+    </I18nProvider>
   );
 }
 function Stat({
@@ -1050,6 +1048,7 @@ function NotebookCard({
   open: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useI18n();
   const Icon = icons[index % 4] || BookOpen;
   return (
     <article className={`notebook tone-${n.tone}`}>
@@ -1059,15 +1058,15 @@ function NotebookCard({
         </span>
         <span className={`pill ${n.tone}`}>
           <Star size={10} />
-          Nivel {petLevel(n.points)}
+          {t("Nivel {level}", { level: petLevel(n.points) })}
         </span>
         <CompanionAvatar companion={n.companion} size={72} />
         <Button
           variant="ghost"
           size="icon"
           className="notebook-delete"
-          aria-label={`Eliminar cuaderno ${n.name}`}
-          title="Eliminar cuaderno"
+          aria-label={`${t("Eliminar cuaderno")} ${n.name}`}
+          title={t("Eliminar cuaderno")}
           onClick={(e) => {
             e.stopPropagation();
             onDelete();
@@ -1083,11 +1082,11 @@ function NotebookCard({
         <div className="notebook-footer">
           <span>
             <Flame size={13} />
-            {n.streak} días de racha
+            {n.streak} {t("días de racha")}
           </span>
           <div className="notebook-actions">
             <Button variant="ghost" className="open-notebook" onClick={open}>
-              Abrir cuaderno
+              {t("Abrir cuaderno")}
               <ArrowUpRight size={14} />
             </Button>
           </div>
@@ -1097,26 +1096,22 @@ function NotebookCard({
   );
 }
 function ActivityRow({ activity: a }: { activity: Workspace["activities"][number] }) {
+  const { t, lang } = useI18n();
   const day = Number(a.date.split("-")[2]);
   const month = Number(a.date.split("-")[1]);
+  const months = monthNames(lang, "short");
   return (
     <div className="activity">
       <div className="activity-date">
         <strong>{day}</strong>
-        <small>
-          {
-            ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][
-              month - 1
-            ]
-          }
-        </small>
+        <small>{months[month - 1]}</small>
       </div>
       <div>
         <h4>{a.title}</h4>
         <span
           className={`pill ${a.type === "Examen" ? "peach" : a.type === "Proyecto" ? "sky" : "mint"}`}
         >
-          {a.type}
+          {t(a.type)}
         </span>
         <p>{a.subject}</p>
       </div>
@@ -1140,6 +1135,7 @@ function NotebookView({
   onWalletChange: (w: Wallet) => void;
   totalPoints?: number;
 }) {
+  const { t } = useI18n();
   const [petOpen, setPetOpen] = useState(false);
   const [tab, setTab] = useState(n.libraryId ? "summary" : "chat");
   const [note, setNote] = useState(n.notes);
@@ -1148,28 +1144,28 @@ function NotebookView({
     <>
       <Button variant="ghost" className="px-0 text-muted-foreground mb-4" onClick={back}>
         <ArrowLeft />
-        Mis cuadernos
+        {t("Mis cuadernos")}
       </Button>
       <div className="page-heading">
         <div>
           <h1>{n.name}</h1>
-          <p className="subtitle">Una pregunta, un descubrimiento, un paso más.</p>
+          <p className="subtitle">{t("Una pregunta, un descubrimiento, un paso más.")}</p>
         </div>
         <span className="pill peach">
           <Flame size={14} />
-          {n.streak} días
+          {n.streak} {t("días de racha")}
         </span>
       </div>
       <div className="tab-row">
         {[
-          { id: "chat", label: "Chat de orientación", icon: MessageCircle },
-          { id: "sources", label: "Fuentes", icon: FileText },
-          { id: "summary", label: "Resúmenes", icon: FileText },
+          { id: "chat", label: t("Chat de orientación"), icon: MessageCircle },
+          { id: "sources", label: t("Fuentes"), icon: FileText },
+          { id: "summary", label: t("Resúmenes"), icon: FileText },
           { id: "flashcards", label: "Flashcards", icon: Layers },
-          { id: "mindmap", label: "Mapa mental", icon: Network },
-          { id: "notes", label: "Apuntes", icon: BookOpen },
-          { id: "selftest", label: "Autoevaluación", icon: ListChecks },
-          { id: "tasks", label: "Tareas", icon: ListTodo },
+          { id: "mindmap", label: t("Mapa mental"), icon: Network },
+          { id: "notes", label: t("Apuntes"), icon: BookOpen },
+          { id: "selftest", label: t("Autoevaluación"), icon: ListChecks },
+          { id: "tasks", label: t("Tareas"), icon: ListTodo },
           { id: "studyplus", label: "Estudio+", icon: Sparkles },
         ].map((t) => (
           <Button
@@ -1199,14 +1195,14 @@ function NotebookView({
             <AiFlashcards key={n.id} notebook={n} update={update} />
           ) : tab === "summary" ? (
             <div className="study-text">
-              <h2>Las ideas más importantes</h2>
+              <h2>{t("Las ideas más importantes")}</h2>
               <div className="mt-5">
                 <AiSummaryView notebook={n} update={update} />
               </div>
               <div className="tip mt-8">
                 <h3>
                   <Lightbulb size={16} />
-                  Un paso más
+                  {t("Un paso más")}
                 </h3>
                 <p>¿Puedes explicar estas ideas con tus propias palabras?</p>
               </div>
@@ -1214,21 +1210,21 @@ function NotebookView({
           ) : tab === "notes" ? (
             <>
               <div className="section-heading">
-                <h2>Mis apuntes</h2>
+                <h2>{t("Mis apuntes")}</h2>
                 <Button
                   onClick={() => {
                     update({ ...n, notes: note });
-                    toast.success("Apuntes actualizados");
+                    toast.success(t("Apuntes actualizados"));
                   }}
                 >
                   <Save />
-                  Guardar
+                  {t("Guardar")}
                 </Button>
               </div>
               <textarea
                 className="field notes-editor study-text"
-                aria-label="Mis apuntes"
-                placeholder="Escribe aquí lo que aprendiste hoy…"
+                aria-label={t("Mis apuntes")}
+                placeholder={t("Escribe aquí lo que aprendiste hoy…")}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
@@ -1244,7 +1240,7 @@ function NotebookView({
             </>
           ) : (
             <>
-              <h2>Mis tareas</h2>
+              <h2>{t("Mis tareas")}</h2>
               <form
                 className="inline-form"
                 onSubmit={(e) => {
@@ -1262,14 +1258,14 @@ function NotebookView({
                 }}
               >
                 <input
-                  aria-label="Nueva tarea"
+                  aria-label={t("Nueva tarea")}
                   className="field"
-                  placeholder="Una nueva misión…"
+                  placeholder={t("Una nueva misión…")}
                   value={task}
                   onChange={(e) => setTask(e.target.value)}
                   required
                 />
-                <Button type="submit" size="icon" aria-label="Agregar tarea">
+                <Button type="submit" size="icon" aria-label={t("Agregar tarea")}>
                   <Plus />
                 </Button>
               </form>
@@ -1300,7 +1296,7 @@ function NotebookView({
                   </div>
                 ))
               ) : (
-                <div className="empty">¡Todo al día! Agrega tu próxima misión.</div>
+                <div className="empty">{t("¡Todo al día! Agrega tu próxima misión.")}</div>
               )}
             </>
           )}
@@ -1311,27 +1307,27 @@ function NotebookView({
             <div>
               <span className={`pill ${n.tone}`}>
                 {petLevel(n.points) >= 4
-                  ? "Explorador estrella"
+                  ? t("Explorador estrella")
                   : petLevel(n.points) >= 2
-                    ? "Pequeño explorador"
-                    : "Nuevo compañero"}
+                    ? t("Pequeño explorador")
+                    : t("Nuevo compañero")}
               </span>
               <h2 className="mt-3">{n.name}</h2>
               <p className="text-xs mt-2">{notebookPet(n.companion).name} · tu compañero de {n.name}</p>
               <Button size="sm" variant="outline" className="mt-2" onClick={() => setPetOpen(true)}>
                 <PawPrint />
-                Cambiar mascota
+                {t("Cambiar mascota")}
               </Button>
               <Progress points={n.points} name={n.name} />
               <span className={`pill ${n.tone}`}>
                 <Star size={12} />
-                {n.points} puntos
+                {n.points} {t("puntos")}
               </span>
             </div>
           </div>
           <div className="grade-actions">
             <p className="text-xs text-muted-foreground text-center">
-              ¿Cómo te fue en esta sesión?
+              {t("¿Cómo te fue en esta sesión?")}
             </p>
             {(["Perfecto", "Bien", "Necesita Repaso"] as Evaluation[]).map((g, i) => (
               <Button
@@ -1343,14 +1339,14 @@ function NotebookView({
                 }}
               >
                 {i === 0 ? <Star /> : i === 1 ? <CheckCircle2 /> : <RotateCcw />}
-                {g}
+                {t(g)}
                 <span className="ml-auto text-xs">+{i === 0 ? 2 : i === 1 ? 1 : 0}</span>
               </Button>
             ))}
           </div>
         </aside>
       </div>
-      <Modal open={petOpen} onOpenChange={setPetOpen} title="Mascota del cuaderno" description={`Elige quién te acompaña en ${n.name}.`}>
+      <Modal open={petOpen} onOpenChange={setPetOpen} title={t("Mascota del cuaderno")} description={`Elige quién te acompaña en ${n.name}.`}>
         <CompanionPicker
           value={n.companion}
           totalPoints={totalPoints}
@@ -1365,18 +1361,19 @@ function NotebookView({
   );
 }
 function PetsView({ notebooks, wallet, onWalletChange, open }: { notebooks: Notebook[]; wallet: Wallet; onWalletChange: (w: Wallet) => void; open: (id: string) => void }) {
+  const { t } = useI18n();
   return (
     <>
       <div className="page-heading">
         <div>
-          <h1>Mis compañeros de aventura</h1>
-          <p className="subtitle">Cada uno crece con lo que aprendes en su cuaderno.</p>
+          <h1>{t("Mis compañeros de aventura")}</h1>
+          <p className="subtitle">{t("Cada uno crece con lo que aprendes en su cuaderno.")}</p>
         </div>
         <PawPrint className="text-primary" size={30} />
       </div>
       <section className="wardrobe-card">
         <div className="section-heading">
-          <h2>Armario de mascota</h2>
+          <h2>{t("Armario de mascota")}</h2>
           <p className="subtitle">Gana monedas repasando y desbloquea mascotas, accesorios y pieles.</p>
         </div>
         <Wardrobe wallet={wallet} onChange={onWalletChange} totalPoints={notebooks.reduce((a, n) => a + n.points, 0)} />
@@ -1386,10 +1383,10 @@ function PetsView({ notebooks, wallet, onWalletChange, open }: { notebooks: Note
           <article className={`student-tile tone-${n.tone}`} key={n.id}>
             <CompanionAvatar companion={n.companion} size={90} />
             <h2>{n.name}</h2>
-            <p className="text-muted-foreground text-xs mt-2">Nivel {petLevel(n.points)}</p>
+            <p className="text-muted-foreground text-xs mt-2">{t("Nivel {level}", { level: petLevel(n.points) })}</p>
             <Progress points={n.points} name={n.name} />
             <Button variant="outline" onClick={() => open(n.id)}>
-              Seguir aprendiendo
+              {t("Seguir aprendiendo")}
               <ArrowRight />
             </Button>
           </article>
@@ -1407,6 +1404,7 @@ function CalendarView({
   notebooks: Notebook[];
   update: (a: Workspace["activities"]) => void;
 }) {
+  const { t, lang } = useI18n();
   const [month, setMonth] = useState(() => new Date().getMonth());
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [date, setDate] = useState(() => {
@@ -1418,20 +1416,8 @@ function CalendarView({
   const [type, setType] = useState("Examen");
   const [subject, setSubject] = useState(notebooks[0]?.name || "General");
   const [evTone, setEvTone] = useState<string>("mint");
-  const monthNames = [
-    "Enero",
-    "Febrero",
-    "Marzo",
-    "Abril",
-    "Mayo",
-    "Junio",
-    "Julio",
-    "Agosto",
-    "Septiembre",
-    "Octubre",
-    "Noviembre",
-    "Diciembre",
-  ];
+  const months = monthNames(lang);
+  const weekdays = weekdayNames(lang);
   const days = new Date(year, month + 1, 0).getDate();
   const offset = (new Date(year, month, 1).getDay() + 6) % 7;
   function move(delta: number) {
@@ -1443,25 +1429,25 @@ function CalendarView({
     <>
       <div className="page-heading">
         <div>
-          <h1>Mi calendario</h1>
-          <p className="subtitle">Un pequeño plan para grandes logros.</p>
+          <h1>{t("Mi calendario")}</h1>
+          <p className="subtitle">{t("Un pequeño plan para grandes logros.")}</p>
         </div>
         <Button onClick={() => setModal(true)}>
           <Plus />
-          Nueva actividad
+          {t("Nueva actividad")}
         </Button>
       </div>
       <div className="calendar-layout">
         <div className="calendar">
           <div className="section-heading">
             <h2>
-              {monthNames[month]} {year}
+              {months[month]} {year}
             </h2>
             <div className="flex gap-2">
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Mes anterior"
+                aria-label={t("Mes anterior")}
                 onClick={() => move(-1)}
               >
                 <ChevronLeft />
@@ -1469,7 +1455,7 @@ function CalendarView({
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Mes siguiente"
+                aria-label={t("Mes siguiente")}
                 onClick={() => move(1)}
               >
                 <ChevronRight />
@@ -1477,7 +1463,7 @@ function CalendarView({
             </div>
           </div>
           <div className="calendar-grid">
-            {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
+            {weekdays.map((d) => (
               <div key={d} className="weekday">
                 {d}
               </div>
@@ -1493,7 +1479,7 @@ function CalendarView({
                   <Button
                     variant="ghost"
                     className="calendar-day-btn"
-                    aria-label={`Día ${day}`}
+                    aria-label={`${t("Día")} ${day}`}
                     onClick={() => setDate(iso)}
                   >
                     {day}
@@ -1512,7 +1498,7 @@ function CalendarView({
         </div>
         <section>
           <div className="section-heading">
-            <h3>Mis actividades</h3>
+            <h3>{t("Mis actividades")}</h3>
             <span className="pill mint">{activities.length}</span>
           </div>
           {activities
@@ -1526,7 +1512,7 @@ function CalendarView({
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Eliminar actividad ${a.title}`}
+                  aria-label={`${t("Eliminar actividad")} ${a.title}`}
                   onClick={() => update(activities.filter((v) => v.id !== a.id))}
                 >
                   <X />
@@ -1538,8 +1524,8 @@ function CalendarView({
       <Modal
         open={modal}
         onOpenChange={setModal}
-        title="Una nueva actividad"
-        description="Reserva un momento para tu aprendizaje."
+        title={t("Una nueva actividad")}
+        description={t("Reserva un momento para tu aprendizaje.")}
       >
         <form
           className="modal-form"
@@ -1552,21 +1538,21 @@ function CalendarView({
             ]);
             setTitle("");
             setModal(false);
-            toast.success("Actividad agregada al calendario");
+            toast.success(t("Actividad agregada al calendario"));
           }}
         >
           <label>
-            Nombre
+            {t("Nombre")}
             <input
               className="field"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
-              placeholder="¿Qué tienes planeado?"
+              placeholder={t("¿Qué tienes planeado?")}
             />
           </label>
           <label>
-            Fecha
+            {t("Fecha")}
             <input
               className="field"
               type="date"
@@ -1576,33 +1562,33 @@ function CalendarView({
             />
           </label>
           <label>
-            Tipo
+            {t("Tipo")}
             <select className="field" value={type} onChange={(e) => setType(e.target.value)}>
-              {["Examen", "Tarea", "Proyecto", "Estudio"].map((t) => (
-                <option key={t}>{t}</option>
+              {["Examen", "Tarea", "Proyecto", "Estudio"].map((option) => (
+                <option key={option} value={option}>{t(option)}</option>
               ))}
             </select>
           </label>
           <label>
-            Asignatura
+            {t("Asignatura")}
             <select className="field" value={subject} onChange={(e) => setSubject(e.target.value)}>
-              <option>General</option>
+              <option value="General">{t("General")}</option>
               {notebooks.map((n) => (
                 <option key={n.id}>{n.name}</option>
               ))}
             </select>
           </label>
-          <label>Color</label>
+          <label>{t("Color")}</label>
           <div className="color-options">
             {toneOptions.map((c) => (
-              <Button type="button" variant="ghost" key={c} aria-label={`Color ${c}`} className={`color-choice tone-${c} ${evTone === c ? "selected" : ""}`} onClick={() => setEvTone(c)}>
+              <Button type="button" variant="ghost" key={c} aria-label={`${t("Color")} ${c}`} className={`color-choice tone-${c} ${evTone === c ? "selected" : ""}`} onClick={() => setEvTone(c)}>
                 {evTone === c && <Check size={14} />}
               </Button>
             ))}
           </div>
           <Button type="submit">
             <CalendarDays />
-            Agregar actividad
+            {t("Agregar actividad")}
           </Button>
         </form>
       </Modal>
@@ -1610,20 +1596,21 @@ function CalendarView({
   );
 }
 function GroupsView({ students }: { students: Student[] }) {
+  const { t } = useI18n();
   const [size, setSize] = useState(3);
   const [groups, setGroups] = useState<Student[][]>([]);
   return (
     <>
       <div className="page-heading">
         <div>
-          <h1>¡Juntos somos un gran equipo!</h1>
-          <p className="subtitle">Mezcla ideas y descubre nuevas formas de aprender.</p>
+          <h1>{t("¡Juntos somos un gran equipo!")}</h1>
+          <p className="subtitle">{t("Mezcla ideas y descubre nuevas formas de aprender.")}</p>
         </div>
         <Users className="text-primary" size={30} />
       </div>
       <div className="section-heading">
-        <h3>Estudiantes por grupo</h3>
-        <span className="pill mint">{students.length} estudiantes</span>
+        <h3>{t("Estudiantes por grupo")}</h3>
+        <span className="pill mint">{students.length} {t("Estudiantes").toLowerCase()}</span>
       </div>
       <div className="flex gap-3 flex-wrap">
         {[2, 3, 4, 5, 6].map((n) => (
@@ -1637,7 +1624,7 @@ function GroupsView({ students }: { students: Student[] }) {
             className="field max-w-24"
             min={6}
             max={students.length}
-            aria-label="Estudiantes por grupo 6 o más"
+            aria-label={`${t("Estudiantes por grupo")} 6+`}
             value={size}
             onChange={(e) =>
               setSize(Math.max(6, Math.min(students.length, Number(e.target.value))))
@@ -1658,11 +1645,11 @@ function GroupsView({ students }: { students: Student[] }) {
               }
             }
             setGroups(makeGroups(shuffled, size));
-            toast.success("¡Los equipos están listos!");
+            toast.success(t("¡Los equipos están listos!"));
           }}
         >
           <Shuffle />
-          {groups.length ? "Mezclar de nuevo" : "Crear grupos"}
+          {groups.length ? t("Mezclar de nuevo") : t("Crear grupos")}
         </Button>
       </div>
       {groups.length ? (
@@ -1670,7 +1657,7 @@ function GroupsView({ students }: { students: Student[] }) {
           {groups.map((g, i) => (
             <div className="group-card" key={i}>
               <h3>
-                Equipo {i + 1}
+                {t("Equipo")} {i + 1}
                 <span className="pill mint ml-3">{g.length}</span>
               </h3>
               {g.map((s) => (
@@ -1682,13 +1669,14 @@ function GroupsView({ students }: { students: Student[] }) {
       ) : (
         <div className="empty mt-10">
           <NubiAvatar size={140} />
-          <h3>Hay grandes ideas esperando un equipo.</h3>
+          <h3>{t("Hay grandes ideas esperando un equipo.")}</h3>
         </div>
       )}
     </>
   );
 }
 function ToolsView({ students }: { students: Student[] }) {
+  const { t } = useI18n();
   const [seconds, setSeconds] = useState(1500);
   const [running, setRunning] = useState(false);
   const [duration, setDuration] = useState(25);
@@ -1706,7 +1694,7 @@ function ToolsView({ students }: { students: Student[] }) {
         setSeconds((s) => {
           if (s <= 1) {
             setRunning(false);
-            toast.success("¡Tiempo cumplido! Una pausa bien merecida.");
+            toast.success(t("¡Tiempo cumplido! Una pausa bien merecida."));
             return 0;
           }
           return s - 1;
@@ -1750,7 +1738,7 @@ function ToolsView({ students }: { students: Student[] }) {
       };
       tick();
     } catch {
-      toast.error("No se pudo acceder al micrófono. Puedes probar el medidor manual.");
+      toast.error(t("No se pudo acceder al micrófono. Puedes probar el medidor manual."));
       setNoiseMode(true);
     }
   }
@@ -1758,15 +1746,15 @@ function ToolsView({ students }: { students: Student[] }) {
     <>
       <div className="page-heading">
         <div>
-          <h1>Un aula llena de posibilidades</h1>
-          <p className="subtitle">Más concentración, participación y buenos momentos.</p>
+          <h1>{t("Un aula llena de posibilidades")}</h1>
+          <p className="subtitle">{t("Más concentración, participación y buenos momentos.")}</p>
         </div>
       </div>
       <div className="tools-grid">
         <section className="tool-panel">
           <h2>
             <Timer className="text-primary" />
-            Tiempo de concentración
+            {t("Tiempo de concentración")}
           </h2>
           <div className="tool-controls mt-5">
             {[5, 15, 25].map((m) => (
@@ -1786,7 +1774,7 @@ function ToolsView({ students }: { students: Student[] }) {
             <input
               type="number"
               className="field max-w-20"
-              aria-label="Minutos del temporizador"
+              aria-label={t("Minutos del temporizador")}
               min={1}
               max={180}
               value={duration}
@@ -1805,11 +1793,11 @@ function ToolsView({ students }: { students: Student[] }) {
           <div className="tool-controls">
             <Button onClick={() => setRunning(!running)} disabled={seconds === 0}>
               {running ? <Pause /> : <Play />}
-              {running ? "Pausar" : "Comenzar"}
+              {running ? t("Pausar") : t("Comenzar")}
             </Button>
             <Button
               variant="outline"
-              aria-label="Reiniciar temporizador"
+              aria-label={t("Reiniciar temporizador")}
               onClick={() => {
                 setRunning(false);
                 setSeconds(duration * 60);
@@ -1825,14 +1813,14 @@ function ToolsView({ students }: { students: Student[] }) {
                 setSeconds(300);
               }}
             >
-              Descanso
+              {t("Descanso")}
             </Button>
           </div>
         </section>
         <section className="tool-panel">
           <h2>
             <Volume2 className="text-primary" />
-            El volumen de nuestra clase
+            {t("El volumen de nuestra clase")}
           </h2>
           <div className="noise-bars">
             {Array.from({ length: 15 }, (_, i) => (
@@ -1849,25 +1837,25 @@ function ToolsView({ students }: { students: Student[] }) {
           <div className="text-center mb-5">
             <span className={`pill ${noise > 65 ? "peach" : "mint"}`}>
               {noise > 65
-                ? "¡Bajemos un poquito la voz!"
+                ? t("¡Bajemos un poquito la voz!")
                 : noise > 30
-                  ? "Estamos conversando"
-                  : "Un ambiente tranquilo"}
+                  ? t("Estamos conversando")
+                  : t("Un ambiente tranquilo")}
             </span>
           </div>
           <div className="tool-controls">
             <Button onClick={() => void listen()}>
               <Volume2 />
-              {listening ? "Detener micrófono" : "Activar micrófono"}
+              {listening ? t("Detener micrófono") : t("Activar micrófono")}
             </Button>
             <Button variant="outline" onClick={() => setNoiseMode((v) => !v)}>
-              Prueba manual
+              {t("Prueba manual")}
             </Button>
           </div>
           {noiseMode && (
             <input
               type="range"
-              aria-label="Nivel de ruido manual"
+              aria-label={t("Nivel de ruido manual")}
               min={0}
               max={100}
               value={noise}
@@ -1879,11 +1867,11 @@ function ToolsView({ students }: { students: Student[] }) {
         <section className="tool-panel">
           <h2>
             <Shuffle className="text-primary" />
-            ¿Quién participa ahora?
+            {t("¿Quién participa ahora?")}
           </h2>
           <div className="random-student">
             <NubiAvatar size={90} />
-            <h2>{random?.name || "¡Todos tienen una oportunidad!"}</h2>
+            <h2>{random?.name || t("¡Todos tienen una oportunidad!")}</h2>
           </div>
           <div className="tool-controls">
             <Button
@@ -1893,14 +1881,14 @@ function ToolsView({ students }: { students: Student[] }) {
               }}
             >
               <Shuffle />
-              Elegir estudiante
+              {t("Elegir estudiante")}
             </Button>
           </div>
         </section>
         <section className="tool-panel">
           <h2>
             <Target className="text-primary" />
-            Nuestra pequeña meta
+            {t("Nuestra pequeña meta")}
           </h2>
           <div className="flex justify-center mt-5"><NubiAvatar size={130} /></div>
           <p className="text-center text-muted-foreground leading-7">
@@ -1921,6 +1909,7 @@ function Announcements({
   items: Workspace["announcements"];
   update: (n: Workspace["announcements"]) => void;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -1928,12 +1917,12 @@ function Announcements({
     <>
       <div className="page-heading">
         <div>
-          <h1>Noticias de nuestra clase</h1>
-          <p className="subtitle">Todo lo importante, en un solo lugar.</p>
+          <h1>{t("Noticias de nuestra clase")}</h1>
+          <p className="subtitle">{t("Todo lo importante, en un solo lugar.")}</p>
         </div>
         <Button onClick={() => setOpen(true)}>
           <Plus />
-          Nuevo anuncio
+          {t("Nuevo anuncio")}
         </Button>
       </div>
       {items.map((a) => (
@@ -1943,7 +1932,7 @@ function Announcements({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Eliminar anuncio ${a.title}`}
+              aria-label={`${t("Eliminar anuncio")} ${a.title}`}
               onClick={() => update(items.filter((v) => v.id !== a.id))}
             >
               <X />
@@ -1952,12 +1941,12 @@ function Announcements({
           <p>{a.body}</p>
           <span className="pill mint mt-4">
             <Megaphone size={12} />
-            Para toda la clase
+            {t("Para toda la clase")}
           </span>
         </article>
       ))}
-      {!items.length && <div className="empty">Tu tablón está listo para una buena noticia.</div>}
-      <Modal open={open} onOpenChange={setOpen} title="Una noticia para compartir">
+      {!items.length && <div className="empty">{t("Tu tablón está listo para una buena noticia.")}</div>}
+      <Modal open={open} onOpenChange={setOpen} title={t("Una noticia para compartir")}>
         <form
           className="modal-form"
           onSubmit={(e) => {
@@ -1967,11 +1956,11 @@ function Announcements({
             setTitle("");
             setBody("");
             setOpen(false);
-            toast.success("¡Anuncio publicado en el tablón!");
+            toast.success(t("¡Anuncio publicado en el tablón!"));
           }}
         >
           <label>
-            Título
+            {t("Título")}
             <input
               className="field"
               required
@@ -1980,7 +1969,7 @@ function Announcements({
             />
           </label>
           <label>
-            Mensaje
+            {t("Mensaje")}
             <textarea
               className="field min-h-32"
               required
@@ -1990,7 +1979,7 @@ function Announcements({
           </label>
           <Button type="submit">
             <Send />
-            Publicar anuncio
+            {t("Publicar anuncio")}
           </Button>
         </form>
       </Modal>

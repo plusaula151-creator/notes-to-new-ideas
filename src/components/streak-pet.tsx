@@ -16,6 +16,7 @@ import {
   type StreakPetId,
   type Wallet,
 } from "@/lib/aulaplus";
+import { useI18n } from "@/lib/i18n";
 
 /** Nubi sin accesorios, para tarjetas y rincones de la app. */
 export function NubiAvatar({ size = 80, animated = false }: { size?: number; animated?: boolean }) {
@@ -189,6 +190,7 @@ export function StreakPetAvatar({
   size?: number;
   animated?: boolean;
 }) {
+  const { t } = useI18n();
   const uid = useId().replace(/:/g, "");
   const worn = accessories.filter((a) => custom.accessories.includes(a.id));
   const lentes = worn.find((a) => a.category === "lentes");
@@ -208,7 +210,7 @@ export function StreakPetAvatar({
       className={`streak-pet skin-${custom.skin} ${animated ? "floating" : ""}`}
       style={{ width: size, height: size }}
       role="img"
-      aria-label="Tu mascota de racha"
+      aria-label={t("Tu mascota de racha")}
     >
       {cloud ? (
         <svg viewBox="0 0 100 100" width={size} height={size} className="streak-base" aria-hidden>
@@ -259,6 +261,7 @@ const wardrobeTabs = [
 ] as const;
 
 export function Wardrobe({ wallet, onChange, totalPoints = 0 }: { wallet: Wallet; onChange: (w: Wallet) => void; totalPoints?: number }) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<(typeof wardrobeTabs)[number]["id"]>("lentes");
   const pet = streakPets.find((p) => p.id === wallet.custom.pet)!;
 
@@ -273,14 +276,14 @@ export function Wardrobe({ wallet, onChange, totalPoints = 0 }: { wallet: Wallet
         <StreakPetAvatar custom={wallet.custom} size={160} />
         <h3>{pet.name}</h3>
         <span className="pill yellow">
-          <Coins size={14} /> {wallet.coins} monedas
+          <Coins size={14} /> {wallet.coins} {t("monedas")}
         </span>
       </div>
 
       <div className="wardrobe-section">
-        <h4>Elige tu mascota</h4>
+        <h4>{t("Elige tu mascota")}</h4>
         <p className="text-muted-foreground text-sm" style={{ marginTop: -6 }}>
-          Nubi, Círculo, Cuadrado y Triángulo te acompañan desde el nivel 1. Estrella, Hexágono, Rombo y Corazón se desbloquean acumulando puntos de aprendizaje (50, 60, 70 y 80). ¡Sin dinero real, solo tu esfuerzo!
+          {t("Nubi, Círculo, Cuadrado y Triángulo te acompañan desde el nivel 1. Estrella, Hexágono, Rombo y Corazón se desbloquean acumulando puntos de aprendizaje (50, 60, 70 y 80). ¡Sin dinero real, solo tu esfuerzo!")}
         </p>
         <div className="wardrobe-pets">
           {streakPets.map((p) => {
@@ -302,11 +305,11 @@ export function Wardrobe({ wallet, onChange, totalPoints = 0 }: { wallet: Wallet
                 <StreakPetAvatar custom={{ pet: p.id, skin: "normal", accessories: [] }} size={56} animated={false} />
                 <small>{p.name}</small>
                 {active ? (
-                  <span className="wardrobe-tag on"><Check size={11} /> Equipada</span>
+                  <span className="wardrobe-tag on"><Check size={11} /> {t("Equipada")}</span>
                 ) : owned ? (
-                  <span className="wardrobe-tag">Usar</span>
+                  <span className="wardrobe-tag">{t("Usar")}</span>
                 ) : unlockable ? (
-                  <span className="wardrobe-tag on">¡Desbloquear!</span>
+                  <span className="wardrobe-tag on">{t("¡Desbloquear!")}</span>
                 ) : (
                   <span className="wardrobe-tag lock"><Lock size={11} /> {p.cost} pts</span>
                 )}
@@ -325,7 +328,7 @@ export function Wardrobe({ wallet, onChange, totalPoints = 0 }: { wallet: Wallet
               className={`study-tab ${tab === t.id ? "active" : ""}`}
               onClick={() => setTab(t.id)}
             >
-              <t.icon /> {t.label}
+              <t.icon /> {t(t.label)}
             </Button>
           ))}
         </div>
@@ -344,9 +347,9 @@ export function Wardrobe({ wallet, onChange, totalPoints = 0 }: { wallet: Wallet
                     <span className={`skin-dot skin-${s.id}`} />
                     <small>{s.name}</small>
                     {active ? (
-                      <span className="wardrobe-tag on"><Check size={11} /> Puesta</span>
+                      <span className="wardrobe-tag on"><Check size={11} /> {t("Puesta")}</span>
                     ) : owned ? (
-                      <span className="wardrobe-tag">Usar</span>
+                      <span className="wardrobe-tag">{t("Usar")}</span>
                     ) : (
                       <span className="wardrobe-tag lock"><Lock size={11} /> {s.cost}</span>
                     )}
@@ -370,9 +373,9 @@ export function Wardrobe({ wallet, onChange, totalPoints = 0 }: { wallet: Wallet
                       <span className="wardrobe-emoji">{a.emoji}</span>
                       <small>{a.name}</small>
                       {active ? (
-                        <span className="wardrobe-tag on"><Check size={11} /> Quitar</span>
+                        <span className="wardrobe-tag on"><Check size={11} /> {t("Quitar")}</span>
                       ) : owned ? (
-                        <span className="wardrobe-tag">Equipar</span>
+                        <span className="wardrobe-tag">{t("Equipar")}</span>
                       ) : (
                         <span className="wardrobe-tag lock"><Lock size={11} /> {a.cost}</span>
                       )}

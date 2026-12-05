@@ -23,6 +23,7 @@ import { readStudyFile } from "@/lib/file-reader";
 import { StreakPetAvatar } from "@/components/streak-pet";
 import { streakPets, type StreakPetId } from "@/lib/aulaplus";
 import { loadChat, saveChat } from "@/lib/local-store";
+import { useI18n } from "@/lib/i18n";
 
 type ChatMsg = { id: string; role: "user" | "assistant"; text: string; chips?: string[]; webQuery?: string };
 
@@ -30,6 +31,7 @@ type ChatMsg = { id: string; role: "user" | "assistant"; text: string; chips?: s
 const ACCEPT = ".pdf,.docx,.xlsx,.xls,.ods,.pptx,.txt,.md,.csv,.json,image/*";
 
 export function StudyChat({ notebook, addNotes, userName = "" }: { notebook: Notebook; addNotes: (text: string) => void; userName?: string }) {
+  const { t } = useI18n();
   // Mascota asignada al cuaderno (Nubi si no tiene una válida): da nombre y cara al chat.
   const pet = streakPets.find((p) => p.id === notebook.companion) ?? streakPets[0]!;
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -151,9 +153,9 @@ export function StudyChat({ notebook, addNotes, userName = "" }: { notebook: Not
           {!messages.length && (
             <div className="chat-empty">
               <StreakPetAvatar custom={{ pet: pet.id as StreakPetId, skin: "normal", accessories: [] }} size={90} animated />
-              <h3>{first ? `¡Hola, ${first}! Pregúntame lo que quieras` : "¡Pregúntame lo que quieras!"}</h3>
+              <h3>{first ? t("¡Hola, {name}! Pregúntame lo que quieras", { name: first }) : t("¡Pregúntame lo que quieras!")}</h3>
               <p className="text-muted-foreground">
-                Matemáticas, ciencias, historia, anatomía, psicología… o sube un archivo de {notebook.name}.
+                {t("Matemáticas, ciencias, historia, anatomía, psicología… o sube un archivo de {notebook}.", { notebook: notebook.name })}
               </p>
             </div>
           )}
@@ -163,31 +165,31 @@ export function StudyChat({ notebook, addNotes, userName = "" }: { notebook: Not
                 <MessageResponse>{m.text}</MessageResponse>
                 {i === messages.length - 1 && !thinking && (m.webQuery || m.chips?.length) ? (
                   <div className="chat-chips">
-                    {m.webQuery && <Button size="sm" onClick={() => void searchWeb(m.webQuery!)}><Globe />Sí, buscar en la web</Button>}
+                    {m.webQuery && <Button size="sm" onClick={() => void searchWeb(m.webQuery!)}><Globe />{t("Sí, buscar en la web")}</Button>}
                     {m.chips?.map((c) => <Button key={c} size="sm" variant="outline" onClick={() => void ask(c)}>{c}</Button>)}
                   </div>
                 ) : null}
               </MessageContent>
             </Message>
           ))}
-          {thinking && <Shimmer>{`${pet.name} está pensando…`}</Shimmer>}
+          {thinking && <Shimmer>{t("{pet} está pensando…", { pet: pet.name })}</Shimmer>}
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
       <input ref={fileRef} type="file" hidden multiple accept={ACCEPT} onChange={(e) => void onFiles(e.target.files)} />
       <PromptInput onSubmit={({ text }) => ask(text)}>
-        <PromptInputTextarea autoFocus placeholder="Escribe tu duda de estudio…" aria-label={`Pregunta a ${pet.name}`} />
+        <PromptInputTextarea autoFocus placeholder={t("Escribe tu duda de estudio…")} aria-label={`${t("Pregunta a")} ${pet.name}`} />
         <PromptInputFooter className="justify-between">
           <div className="flex gap-1">
-            <Button type="button" variant="ghost" size="sm" onClick={() => fileRef.current?.click()} aria-label="Subir archivo">
-              <Paperclip />Archivo
+            <Button type="button" variant="ghost" size="sm" onClick={() => fileRef.current?.click()} aria-label={t("Subir archivo")}>
+              <Paperclip />{t("Archivo")}
             </Button>
-            <Button type="button" variant="ghost" size="sm" disabled={!lastQuestion} aria-label="Buscar en la web"
+            <Button type="button" variant="ghost" size="sm" disabled={!lastQuestion} aria-label={t("Buscar en la web")}
               onClick={() => window.open(`https://es.wikipedia.org/w/index.php?search=${encodeURIComponent(lastQuestion)}`, "_blank", "noopener")}>
-              <Globe />Buscar en la web
+              <Globe />{t("Buscar en la web")}
             </Button>
           </div>
-          <PromptInputSubmit aria-label="Enviar pregunta" status={thinking ? "submitted" : "ready"} />
+          <PromptInputSubmit aria-label={t("Enviar pregunta")} status={thinking ? "submitted" : "ready"} />
         </PromptInputFooter>
       </PromptInput>
     </div>
