@@ -174,15 +174,15 @@ function ToolSwitch({ tool, setTool }: { tool: Tool; setTool: (t: Tool) => void 
   const { t } = useI18n();
   return (
     <div className="tool-switch">
-      {tabs.map((t) => (
+      {tabs.map((item) => (
         <Button
-          key={t.id}
-          variant={tool === t.id ? "default" : "outline"}
+          key={item.id}
+          variant={tool === item.id ? "default" : "outline"}
           size="sm"
-          onClick={() => setTool(t.id)}
+          onClick={() => setTool(item.id)}
         >
-          <t.icon />
-          {t(t.label)}
+          <item.icon />
+          {t(item.label)}
         </Button>
       ))}
     </div>

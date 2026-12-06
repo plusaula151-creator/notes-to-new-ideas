@@ -1,4 +1,5 @@
 import { createContext, createElement, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { extraMessages } from "@/lib/i18n-extra";
 
 export const languages = [
   { code: "es", label: "Español" }, { code: "en", label: "English" }, { code: "pt", label: "Português" },
@@ -216,7 +217,7 @@ const messages: Record<string, TranslationEntry> = {
 };
 
 export function translate(lang: string, text: string, values?: TranslationValues) {
-  const translated = lang === "es" ? text : messages[text]?.[lang as LanguageCode] ?? text;
+  const translated = lang === "es" ? text : messages[text]?.[lang as LanguageCode] ?? extraMessages[text]?.[lang] ?? text;
   if (!values) return translated;
   return translated.replace(/\{(\w+)\}/g, (match, key: string) => values[key] === undefined ? match : String(values[key]));
 }

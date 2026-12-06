@@ -321,14 +321,14 @@ export function Wardrobe({ wallet, onChange, totalPoints = 0 }: { wallet: Wallet
 
       <div className="wardrobe-section">
         <div className="tab-row">
-          {wardrobeTabs.map((t) => (
+          {wardrobeTabs.map((item) => (
             <Button
-              key={t.id}
+              key={item.id}
               variant="ghost"
-              className={`study-tab ${tab === t.id ? "active" : ""}`}
-              onClick={() => setTab(t.id)}
+              className={`study-tab ${tab === item.id ? "active" : ""}`}
+              onClick={() => setTab(item.id)}
             >
-              <t.icon /> {t(t.label)}
+              <item.icon /> {t(item.label)}
             </Button>
           ))}
         </div>

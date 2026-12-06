@@ -221,6 +221,7 @@ export function AulaPlus() {
   const [mobile, setMobile] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [create, setCreate] = useState(false);
+  const [user, setUser] = useState<UserProfile | null>(null);
   const [todayLabel, setTodayLabel] = useState("");
   useEffect(() => {
     setTodayLabel(formatDate(new Date(), user?.lang ?? "es", { weekday: "long", day: "numeric", month: "long" }));
@@ -229,7 +230,6 @@ export function AulaPlus() {
   const [tone, setTone] = useState("mint");
   const [companion, setCompanion] = useState<StreakPetId>("cloud");
   const [help, setHelp] = useState(false);
-  const [user, setUser] = useState<UserProfile | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [profileMode, setProfileMode] = useState<"account" | "settings" | "edit">("account");
   const [draftName, setDraftName] = useState("");
