@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { languages, monthNames, translate, weekdayNames } from "@/lib/i18n";
+import { formatDate, languages, monthNames, translate, weekdayNames } from "@/lib/i18n";
 
 describe("interfaz multilingüe offline", () => {
   it("traduce Configuración en cada idioma configurado", () => {
@@ -21,6 +21,7 @@ describe("interfaz multilingüe offline", () => {
     expect(monthNames("en")[0]).toBe("January");
     expect(weekdayNames("qu")).toHaveLength(7);
     expect(weekdayNames("qu")[0]).toBe("Lunis");
+    expect(formatDate(new Date(2026, 11, 7), "qu", { weekday: "long", day: "numeric", month: "long" })).toBe("Lunis, 7 Disimbri");
   });
 
   it("explica que toda la interfaz usa el idioma elegido", () => {

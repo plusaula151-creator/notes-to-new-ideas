@@ -637,7 +637,7 @@ export function AulaPlus() {
                 <div className="page-heading">
                   <div>
                     <h1>
-                      {tr(lang, "hello")}, profe {userName}! <span className="text-primary">☀</span>
+                      {tr(lang, "hello")}, {tt("profe")} {userName}! <span className="text-primary">☀</span>
                     </h1>
                     <p className="subtitle">{tt("Tu clase está lista para una nueva aventura.")}</p>
                   </div>
@@ -841,10 +841,7 @@ export function AulaPlus() {
                         <Lightbulb size={16} />
                         {tt("Un consejo de {name}", { name: notebookPet(wallet.custom.pet).name })}
                       </h3>
-                      <p>
-                        Estudiar un poquito cada día es mejor que hacerlo todo de una vez. ¡Tú
-                        puedes!
-                      </p>
+                      <p>{tt("Estudiar un poquito cada día es mejor que hacerlo todo de una vez. ¡Tú puedes!")}</p>
                     </div>
                   </aside>
                 </div>
@@ -972,7 +969,7 @@ export function AulaPlus() {
         onOpenChange={(v) => {
           if (!v) setFeedback(null);
         }}
-        title={feedback ? `¡Un paso más, ${feedback.name.split(" ")[0] || ""}!` : "Evaluación"}
+        title={feedback ? tt("¡Un paso más, {name}!", { name: feedback.name.split(" ")[0] || "" }) : tt("Evaluación")}
         description={tt("Celebra habilidades y acompaña el aprendizaje.")}
       >
         <div className="modal-form">
@@ -1204,7 +1201,7 @@ function NotebookView({
                   <Lightbulb size={16} />
                   {t("Un paso más")}
                 </h3>
-                <p>¿Puedes explicar estas ideas con tus propias palabras?</p>
+                <p>{t("¿Puedes explicar estas ideas con tus propias palabras?")}</p>
               </div>
             </div>
           ) : tab === "notes" ? (
@@ -1313,7 +1310,7 @@ function NotebookView({
                     : t("Nuevo compañero")}
               </span>
               <h2 className="mt-3">{n.name}</h2>
-              <p className="text-xs mt-2">{notebookPet(n.companion).name} · tu compañero de {n.name}</p>
+              <p className="text-xs mt-2">{notebookPet(n.companion).name} · {t("tu compañero de {name}", { name: n.name })}</p>
               <Button size="sm" variant="outline" className="mt-2" onClick={() => setPetOpen(true)}>
                 <PawPrint />
                 {t("Cambiar mascota")}
@@ -1346,7 +1343,7 @@ function NotebookView({
           </div>
         </aside>
       </div>
-      <Modal open={petOpen} onOpenChange={setPetOpen} title={t("Mascota del cuaderno")} description={`Elige quién te acompaña en ${n.name}.`}>
+      <Modal open={petOpen} onOpenChange={setPetOpen} title={t("Mascota del cuaderno")} description={t("Elige quién te acompaña en {name}.", { name: n.name })}>
         <CompanionPicker
           value={n.companion}
           totalPoints={totalPoints}
@@ -1374,7 +1371,7 @@ function PetsView({ notebooks, wallet, onWalletChange, open }: { notebooks: Note
       <section className="wardrobe-card">
         <div className="section-heading">
           <h2>{t("Armario de mascota")}</h2>
-          <p className="subtitle">Gana monedas repasando y desbloquea mascotas, accesorios y pieles.</p>
+          <p className="subtitle">{t("Gana monedas repasando y desbloquea mascotas, accesorios y pieles.")}</p>
         </div>
         <Wardrobe wallet={wallet} onChange={onWalletChange} totalPoints={notebooks.reduce((a, n) => a + n.points, 0)} />
       </section>
@@ -1892,10 +1889,10 @@ function ToolsView({ students }: { students: Student[] }) {
           </h2>
           <div className="flex justify-center mt-5"><NubiAvatar size={130} /></div>
           <p className="text-center text-muted-foreground leading-7">
-            Hoy escuchamos con atención,
+            {t("Hoy escuchamos con atención,")}
             <br />
-            preguntamos con curiosidad
-            <br />y aprendemos en equipo.
+            {t("preguntamos con curiosidad")}
+            <br />{t("y aprendemos en equipo.")}
           </p>
         </section>
       </div>

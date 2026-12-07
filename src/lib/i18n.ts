@@ -261,6 +261,28 @@ export function weekdayNames(lang: string) {
 }
 
 export function formatDate(date: Date, lang: string, options: Intl.DateTimeFormatOptions) {
+  if (lang === "qu") {
+    const weekday = quechuaWeekdays[(date.getDay() + 6) % 7]!;
+    const month = quechuaMonths[date.getMonth()]!;
+    const day = date.getDate();
+    const year = date.getFullYear();
+    let label: string;
+    if (options.dateStyle) label = `${day} ${month} ${year}`;
+    else {
+      const parts: string[] = [];
+      if (options.weekday) parts.push(weekday);
+      if (options.day) parts.push(String(day));
+      if (options.month) parts.push(month);
+      if (options.year) parts.push(String(year));
+      label = parts.join(" ");
+      if (options.weekday && parts.length > 1) label = `${weekday}, ${parts.slice(1).join(" ")}`;
+    }
+    if (options.timeStyle) {
+      const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+      label += `, ${time}`;
+    }
+    return label;
+  }
   const locale = locales[lang as LanguageCode] ?? "es-ES";
   try { return capital(new Intl.DateTimeFormat(locale, options).format(date)); }
   catch { return capital(new Intl.DateTimeFormat("es-ES", options).format(date)); }
